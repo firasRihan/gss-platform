@@ -16,7 +16,7 @@ export async function getStaticPaths() {
 }
 
 const slug = Astro.params.slug?.replace(/\/$/, '') ?? '';
-const key = slug.replace(/^projects\//, '');
+const key = pages.find(page => page.path === slug)?.key ?? slug.replace(/^projects\//, '');
 const isNew = slug === 'projects/_new' && !!process.env.GSS_EDITOR_ORIGIN;
 const content = await getContent();
 const starter: Entry = { title: '', summary: '', sections: [], project: { location: '', scope: '', category: 'other' } };
@@ -28,7 +28,7 @@ const pagePhotos = {
   services: { src: projectImage('amroussieh'), alt: 'Mechanical sorting equipment at Amroussieh' },
   sustainability: { src: projectImage('saida'), alt: 'Public park on the restored Saida dumpsite' },
 };
-if (!entry || !project && !Object.hasOwn(pagePhotos, slug)) return new Response('Page not found', { status: 404 });
+if (!entry || !project && !Object.hasOwn(pagePhotos, key)) return new Response('Page not found', { status: 404 });
 const fallback = project ? { src: project.managed ? '' : projectImage(project.key), alt: project.alt } : pagePhotos[key as keyof typeof pagePhotos];
 const photo = fallback && entryPhoto(key, entry, 'main', fallback.src, fallback.alt);
 const isServices = key === 'services';

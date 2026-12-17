@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 function gss_visual_paths() {
 	return array(
 		'home' => '/', 'about' => '/about/', 'services' => '/services/',
-		'projects' => '/projects/', 'sustainability' => '/sustainability/', 'contact' => '/contact/',
+		'projects' => '/projects/', 'sustainability' => '/esg/', 'contact' => '/contact/',
 		'saida' => '/projects/saida/', 'al-ghadir' => '/projects/al-ghadir/',
 		'beirut-mount-lebanon' => '/projects/beirut-mount-lebanon/',
 		'amroussieh' => '/projects/amroussieh/', 'coral' => '/projects/coral/',
@@ -17,7 +17,7 @@ function gss_visual_paths() {
 function gss_visual_page_labels() {
 	return array(
 		'home' => 'Home', 'about' => 'About Us', 'services' => 'Services',
-		'projects' => 'Projects', 'sustainability' => 'Sustainability', 'contact' => 'Contact Us',
+		'projects' => 'Projects', 'sustainability' => 'ESG', 'contact' => 'Contact Us',
 	);
 }
 
@@ -88,7 +88,7 @@ function gss_visual_entry( WP_Post $post ) {
 	}
 	$entry['version'] = hash( 'sha256', serialize( array(
 		$post->post_title, $post->post_excerpt, $post->post_content, $entry['images'],
-		$entry['project'] ?? null, $entry['figures'] ?? null, $entry['supportingCaption'] ?? null, $post->post_status,
+		$entry['social'] ?? null, $entry['project'] ?? null, $entry['figures'] ?? null, $entry['supportingCaption'] ?? null, $post->post_status,
 		get_post_meta( $post->ID, '_gss_image_main', true ), get_post_meta( $post->ID, '_gss_image_detail', true ),
 	) ) );
 	$entry['status'] = $post->post_status;
@@ -118,6 +118,26 @@ function gss_visual_save( WP_REST_Request $request ) {
 		return $project;
 	}
 	$project_meta = array();
+	if ( isset( $current['social'] ) && array_key_exists( 'social', $data ) ) {
+		if ( ! is_array( $data['social'] ) ) {
+			return new WP_Error( 'gss_social', 'Invalid social profiles.', array( 'status' => 422 ) );
+		}
+		$social = array();
+		foreach ( array( 'linkedin', 'instagram', 'facebook' ) as $network ) {
+			$url = $data['social'][ $network ] ?? '';
+			if ( '' === $url ) {
+				continue;
+			}
+			if ( ! is_string( $url ) || strlen( $url ) > 2048 || ! filter_var( $url, FILTER_VALIDATE_URL )
+				|| ! preg_match( '~^https://(?:www\.)?' . $network . '\.com/[^/?#]~i', $url ) ) {
+				return new WP_Error( 'gss_social', "Enter a full HTTPS profile URL on $network.com.", array( 'status' => 422 ) );
+			}
+			$social[ $network ] = $url;
+		}
+		if ( $social !== (array) $current['social'] ) {
+			$project_meta['_gss_social'] = $social;
+		}
+	}
 	if ( $creating || 'gss_project' === $post->post_type ) {
 		if ( array_key_exists( 'figures', $data ) ) {
 			$figures = gss_visual_figures( $data['figures'] );

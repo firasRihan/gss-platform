@@ -8,6 +8,7 @@ export type ProjectCategory = (typeof projectCategories)[number];
 type ProjectDetails = { location: string; scope: string; category: ProjectCategory };
 export type Entry = {
   title: string; summary: string; sections: string[][];
+  social?: Record<string, string>;
   images?: Partial<Record<ImageSlot, CmsImage>>; project?: ProjectDetails;
   figures?: NumericProjectFigure[]; supportingCaption?: string; richSections?: string[][];
 };
@@ -20,7 +21,7 @@ export const pages = [
   { key: 'about', path: 'about', label: 'About Us' },
   { key: 'services', path: 'services', label: 'Services' },
   { key: 'projects', path: 'projects', label: 'Projects' },
-  { key: 'sustainability', path: 'sustainability', label: 'Sustainability' },
+  { key: 'sustainability', path: 'esg', label: 'ESG' },
   { key: 'contact', path: 'contact', label: 'Contact Us' },
 ] as const;
 

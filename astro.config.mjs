@@ -67,6 +67,7 @@ export default defineConfig({
       },
     },
   }] : [])],
+  redirects: { '/sustainability/': '/esg/' },
   trailingSlash: 'always',
   build: { inlineStylesheets: 'never' },
   vite: editorOrigin ? { server: { headers: { 'Content-Security-Policy': `frame-ancestors ${editorOrigin}` } } } : undefined,

@@ -4,6 +4,7 @@ import '../styles/motion.css';
 import '../styles/website.css';
 import 'lenis/dist/lenis.css';
 import { email, pages } from '../content/site';
+import SocialLinks from '../components/SocialLinks.astro';
 import VisualCanvas from '../components/VisualCanvas.astro';
 
 const { title, description, image = '/assets/brand/gss-hero-4k.webp', closing = true } = Astro.props;
@@ -49,8 +50,7 @@ const active = (target: string) => path === target || (target === '/projects/' &
     <header class:list={['site-header', isHome ? 'site-header-home' : 'site-header-interior']}>
       <a class="skip" href="#main">Skip to content</a>
       <a class="brand" href="/" aria-label="GSS home">
-        <img src={logo} alt="" width="271" height="125" />
-        <span>Green Services Soriko</span>
+        <img src="/assets/brand/gss-mark-green.svg" alt="" width="271" height="96" />
       </a>
       <nav class="desktop-nav" aria-label="Main navigation">
         {pages.map(({ path, label }) => <a href={`/${path}/`} aria-current={active(`/${path}/`) ? (Astro.url.pathname === `/${path}/` ? 'page' : 'true') : undefined}>{label}</a>)}
@@ -76,6 +76,7 @@ const active = (target: string) => path === target || (target === '/projects/' &
       <div class="footer-bottom">
         <span>GSS · Green Services Soriko</span>
         <a href={`mailto:${email}`}>{email}</a>
+        <SocialLinks />
         <span>© {new Date().getFullYear()} GSS</span>
       </div>
     </footer>

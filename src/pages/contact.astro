@@ -1,4 +1,5 @@
 ---
+import SocialLinks from '../components/SocialLinks.astro';
 import Site from '../layouts/Site.astro';
 import { email, getContent } from '../content/site';
 import { getCountries, getCountryCallingCode } from 'libphonenumber-js/min';
@@ -19,6 +20,7 @@ const defaultCountry = countries.find(({ code }) => code === 'LB')!;
     <div class="contact-intro page-copy" data-enter>
       <h1 data-gss-text="title">{contact.title}</h1>
       <p data-gss-text="summary">{contact.summary}</p>
+      <SocialLinks labeled />
       <a class="inline-link contact-email" href={`mailto:${email}`}>{email}</a>
     </div>
     <form class="contact-form" method="post" action="/api/contact/" aria-labelledby="contact-form-title" data-preview={preview ? 'true' : undefined}>

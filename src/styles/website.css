@@ -278,3 +278,14 @@ a:focus-visible { outline-color: var(--gss-teal); }
   .page-copy { animation: none; }
   .project-visual:hover img { transform: none; }
 }
+
+p {
+  text-align: justify;
+  hyphens: auto;
+  hyphenate-limit-chars: 7 3 3;
+  overflow-wrap: anywhere;
+}
+.footer-bottom { flex-wrap: wrap; align-items: center; }
+@media (max-width: 700px) {
+  .footer-bottom { align-items: start; gap: 12px; }
+}

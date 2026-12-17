@@ -406,6 +406,7 @@ const { origin } = Astro.props;
     function bindText(node: HTMLElement) {
       const field = node.dataset.gssText!;
       const label = field === 'title' ? 'Edit title' : field === 'summary' ? 'Edit summary'
+        : field.startsWith('social:') ? 'Edit ' + field.slice(7) + ' URL'
         : field === 'location' ? 'Edit location' : field === 'scope' ? 'Edit scope'
         : field === 'supportingCaption' ? 'Edit photo caption'
         : field.endsWith(':0') ? 'Edit section heading' : 'Edit paragraph';
@@ -535,6 +536,7 @@ const { origin } = Astro.props;
         const value = field === 'title' || field === 'summary' ? entry[field]
           : field === 'supportingCaption' ? entry.supportingCaption ?? originals.get(node)?.value ?? ''
           : field === 'location' || field === 'scope' ? entry.project?.[field]
+          : field?.startsWith('social:') ? entry.social?.[field.slice(7)] ?? ''
           : indexes ? entry.sections[Number(indexes[1])]?.[Number(indexes[2])] : undefined;
         if (typeof value !== 'string') continue;
         const original = originals.get(node)!;

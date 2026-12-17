@@ -51,7 +51,6 @@ const capacityProjects = [
         <h1 data-gss-text="title" data-gss-value={home.title}>{demoTitle ? <>Built for the<br />full lifecycle.</> : home.title}</h1>
         <div class="accent"></div>
         <p data-gss-text="summary">{home.summary}</p>
-        <a class="button" href="/contact/">Discuss a project</a>
         <a class="project-note" href={projectPath(featured.key)} data-home-project-note>
           <strong>{noteLabels[featured.key]}</strong>
           <span>{saidaNote}</span>
@@ -80,9 +79,27 @@ const capacityProjects = [
       </aside>
     </div>
     <ol class="delivery-stages">
-      <li><h3>Develop</h3><p>Assess the site, the waste streams and the infrastructure the project requires.</p></li>
-      <li><h3>Deliver</h3><p>Build the civil works and put treatment and environmental systems in place.</p></li>
-      <li><h3>Operate</h3><p>Manage facilities, people and equipment through daily operations and maintenance.</p></li>
+      <li>
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M5 15l13-5 12 5 13-5v28l-13 5-12-5-13 5zM18 27v11m12-9v14" />
+          <path stroke="var(--gss-green)" d="M32 13c0 6-8 14-8 14s-8-8-8-14a8 8 0 0 1 16 0ZM27 13a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z" />
+        </svg>
+        <h3>Develop</h3>
+        <p>Assess the site, the waste streams and the infrastructure the project requires.</p></li>
+      <li>
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M4 42h40M9 42V15h6v27M5 15V9h38v6H5Zm4-6 3-5 18 5M9 18l6 6-6 6 6 6-6 6" />
+          <path stroke="var(--gss-green)" d="M35 15v9m-6 6 6-6 6 6M26 30h18v8H26z" />
+        </svg>
+        <h3>Deliver</h3>
+        <p>Build the civil works and put treatment and environmental systems in place.</p></li>
+      <li>
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M20 4h8l1 6 5 3 6-2 4 7-5 4v5l5 4-4 7-6-2-5 3-1 6h-8l-1-6-5-3-6 2-4-7 5-4v-5l-5-4 4-7 6 2 5-3z" />
+          <path stroke="var(--gss-green)" d="M34 24a10 10 0 1 1-20 0 10 10 0 1 1 20 0Zm-15 0 4 4 6-7" />
+        </svg>
+        <h3>Operate</h3>
+        <p>Manage facilities, people and equipment through daily operations and maintenance.</p></li>
     </ol>
   </section>
   {home.sections.length > 0 && <section class="section editorial">
@@ -130,7 +147,7 @@ const capacityProjects = [
     <h2>{content.sustainability.title}</h2>
     <div>
       <p class="delivery-summary">{content.sustainability.summary}</p>
-      <a class="inline-link" href="/sustainability/">Explore sustainability</a>
+      <a class="inline-link" href="/esg/">Explore ESG</a>
     </div>
   </section>
 </Site>

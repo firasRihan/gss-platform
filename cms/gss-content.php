@@ -114,6 +114,14 @@ function gss_content_entry( WP_Post $post, bool $strict = true ) {
 		'sections' => $sections,
 		'images'   => (object) $images,
 	);
+	if ( 'gss_page' === $post->post_type && 'contact' === $post->post_name ) {
+		$social = get_post_meta( $post->ID, '_gss_social', true );
+		$entry['social'] = (object) ( is_array( $social ) ? $social : array() );
+	}
+	if ( 'gss_page' === $post->post_type && 'sustainability' === $post->post_name
+		&& in_array( $entry['title'], array( 'Sustainability', 'Sustainability in practice' ), true ) ) {
+		$entry['title'] = 'ESG';
+	}
 	if ( $project_entry ) {
 		$entry['richSections'] = $rich;
 		$project = get_post_meta( $post->ID, '_gss_project_details', true );

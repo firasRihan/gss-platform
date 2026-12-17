@@ -217,6 +217,11 @@ document.addEventListener('DOMContentLoaded', () => {
 		}
 		if (kind === 'gss:photo' && ['main', 'detail'].includes(field)) choosePhoto(field);
 		if (kind === 'gss:text' && typeof value === 'string') {
+			if (draft.social && /^social:(linkedin|instagram|facebook)$/.test(field)) {
+				const network = field.slice(7);
+				if (value.trim()) draft.social[network] = value.trim();
+				else delete draft.social[network];
+			}
 			if (field === 'title' || field === 'summary') draft[field] = value;
 			if (field === 'supportingCaption' && option.dataset.project === '1') draft.supportingCaption = value;
 			if (draft.project && (field === 'location' || field === 'scope')) draft.project[field] = value;
