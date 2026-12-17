@@ -1,0 +1,10 @@
+---
+interface Props {
+  placement?: 'hero' | 'before-projects' | 'after-projects' | 'portfolio' | 'interior';
+}
+
+const { placement = 'hero' } = Astro.props;
+---
+<div class:list={['terrain-seam', `terrain-seam-${placement}`, { 'work-seam': placement !== 'hero' }]} aria-hidden="true">
+  <div class="terrain-curve"></div>
+</div>

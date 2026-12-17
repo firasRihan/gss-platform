@@ -1,0 +1,316 @@
+---
+import Site from '../layouts/Site.astro';
+import { email, getContent } from '../content/site';
+import { getCountries, getCountryCallingCode } from 'libphonenumber-js/min';
+import '../styles/contact.css';
+
+const { contact } = await getContent();
+const preview = !Astro.site && !(import.meta.env.DEV && process.env.GSS_LOCAL_CONTACT_KEY);
+const countryNames = new Intl.DisplayNames('en', { type: 'region' });
+const flagAliases: Record<string, string> = { AC: 'sh-ac', TA: 'sh-ta' };
+const countries = getCountries().filter(code => code !== 'IL').map(code => ({
+  code, name: countryNames.of(code) ?? code, callingCode: getCountryCallingCode(code),
+  flag: flagAliases[code] ?? code.toLowerCase(),
+})).sort((left, right) => left.name.localeCompare(right.name, 'en'));
+const defaultCountry = countries.find(({ code }) => code === 'LB')!;
+---
+<Site title={contact.title} description={contact.summary} closing={false}>
+  <section class="section contact-layout contour-field">
+    <div class="contact-intro page-copy" data-enter>
+      <h1 data-gss-text="title">{contact.title}</h1>
+      <p data-gss-text="summary">{contact.summary}</p>
+      <a class="inline-link contact-email" href={`mailto:${email}`}>{email}</a>
+    </div>
+    <form class="contact-form" method="post" action="/api/contact/" aria-labelledby="contact-form-title" data-preview={preview ? 'true' : undefined}>
+      <h2 id="contact-form-title">Discuss your project</h2>
+      <p class="form-instructions">First name, last name, email and project details are required.</p>
+      <div class="contact-fields">
+        <label>
+          First name
+          <input name="first_name" autocomplete="given-name" required maxlength="60" />
+        </label>
+        <label>
+          Last name
+          <input name="last_name" autocomplete="family-name" required maxlength="60" />
+        </label>
+        <label>
+          Email address
+          <input type="email" name="email" autocomplete="email" required maxlength="254" />
+        </label>
+        <div class="contact-phone">
+          <label for="contact-phone">
+            <span class="contact-field-label">Phone number <small>(optional)</small></span>
+          </label>
+          <div class="contact-phone-controls">
+            <button type="button" id="contact-phone-country" class="contact-country-trigger" data-country={defaultCountry.code}
+              aria-label={`Country code: ${defaultCountry.name} (+${defaultCountry.callingCode})`}
+              aria-expanded="false" aria-controls="contact-country-picker">
+              <svg class="contact-country-flag" viewBox="0 0 640 480" width="20" height="15" aria-hidden="true">
+                <use href={`/assets/flags.svg#flag-${defaultCountry.flag}`} />
+              </svg>
+              <span>+{defaultCountry.callingCode}</span>
+            </button>
+            <input id="contact-phone" name="phone" type="tel" autocomplete="tel-national" maxlength="40" aria-describedby="contact-phone-error" />
+            <div id="contact-country-picker" class="contact-country-picker" role="group" aria-label="Country code" hidden>
+              <label class="sr-only" for="contact-country-search">Search countries or calling codes</label>
+              <input id="contact-country-search" type="search" placeholder="Search countries or codes" autocomplete="off" />
+              <div class="contact-country-results" role="group" aria-label="Countries and calling codes" tabindex="0" data-lenis-prevent>
+                <ul>
+                  {countries.map(({ code, name, callingCode, flag }) => (
+                    <li>
+                      <button type="button" data-country-option={code} data-country-flag={flag} data-country-name={name} data-calling-code={`+${callingCode}`}
+                        aria-current={code === defaultCountry.code ? 'true' : undefined}>
+                        <svg class="contact-country-flag" viewBox="0 0 640 480" width="22" height="16" aria-hidden="true">
+                          <use href={`/assets/flags.svg#flag-${flag}`} />
+                        </svg>
+                        <span>{name}</span>
+                        <span>+{callingCode}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <p data-country-empty role="status" hidden>No matching countries.</p>
+              </div>
+            </div>
+          </div>
+          <p id="contact-phone-error" class="contact-field-error" aria-live="polite" hidden></p>
+        </div>
+        <label class="contact-field-wide">
+          <span class="contact-field-label">Organization <small>(optional)</small></span>
+          <input name="organisation" autocomplete="organization" maxlength="160" />
+        </label>
+        <label class="contact-field-wide">
+          Project details
+          <textarea name="message" rows="3" maxlength="3000" required aria-describedby="contact-message-hint"></textarea>
+          <span id="contact-message-hint">Tell us the location, what you need, and any target dates.</span>
+        </label>
+      </div>
+      <input type="text" name="website" hidden tabindex="-1" autocomplete="off" aria-hidden="true" />
+      {preview && <p class="form-preview">Preview mode. Submissions are available on the connected site.</p>}
+      <div class="contact-actions">
+        <p class="form-privacy">We use these details to respond to your request.</p>
+        <button type="submit" class="button contact-submit">
+          <span class="contact-submit-label">Send request</span>
+          <span class="contact-submit-pending"><span class="contact-submit-spinner" aria-hidden="true"></span>Sending…</span>
+        </button>
+      </div>
+      <p class="form-status" role="status"></p>
+      <noscript><p>To send a request here, enable JavaScript or <a class="inline-link" href={`mailto:${email}`}>email GSS</a>.</p></noscript>
+    </form>
+  </section>
+  {contact.sections.length > 0 && <section class="section editorial" aria-label="Contact information">
+    {contact.sections.map(([heading, ...paragraphs], index) => <article>
+      <h2 data-gss-text={`section:${index}:0`}>{heading}</h2>
+      <div>{paragraphs.map((paragraph, part) => <p data-gss-text={`section:${index}:${part + 1}`}>{paragraph}</p>)}</div>
+    </article>)}
+  </section>}
+</Site>
+
+<script>
+  import { AsYouType, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
+
+  const form = document.querySelector<HTMLFormElement>('.contact-form');
+  const status = form?.querySelector<HTMLElement>('.form-status');
+  const submit = form?.querySelector<HTMLButtonElement>('button[type=submit]');
+  const country = form?.querySelector<HTMLButtonElement>('#contact-phone-country');
+  const phone = form?.querySelector<HTMLInputElement>('input[name=phone]');
+  const phoneError = form?.querySelector<HTMLElement>('#contact-phone-error');
+  const picker = form?.querySelector<HTMLElement>('#contact-country-picker');
+  const search = picker?.querySelector<HTMLInputElement>('#contact-country-search');
+  const empty = picker?.querySelector<HTMLElement>('[data-country-empty]');
+
+  if (form && status && submit && country && phone && phoneError && picker && search && empty) {
+    const options = [...picker.querySelectorAll<HTMLButtonElement>('[data-country-option]')];
+    const defaultCode = country.dataset.country as CountryCode;
+    const phoneCharacters = /^\+?[\p{Nd}\s().-]+$/u;
+    let previous: { body: string; id: string } | undefined;
+    const showStatus = (message: string, state: 'pending' | 'success' | 'error') => {
+      status.dataset.state = state;
+      status.classList.toggle('sr-only', state === 'pending');
+      status.textContent = message;
+    };
+
+    const showPhoneError = (message: string) => {
+      phone.setCustomValidity(message);
+      if (message) phone.setAttribute('aria-invalid', 'true');
+      else phone.removeAttribute('aria-invalid');
+      phoneError.textContent = message;
+      phoneError.hidden = !message;
+    };
+
+    const chooseCountry = (code: CountryCode) => {
+      const option = options.find(button => button.dataset.countryOption === code);
+      if (!option) return;
+      country.dataset.country = code;
+      country.dataset.flag = option.dataset.countryFlag ?? code.toLowerCase();
+      country.querySelector('use')!.setAttribute('href', `/assets/flags.svg#flag-${country.dataset.flag}`);
+      country.querySelector('span')!.textContent = option.dataset.callingCode ?? '';
+      country.setAttribute('aria-label', `Country code: ${option.dataset.countryName} (${option.dataset.callingCode})`);
+      picker.querySelector('[aria-current]')?.removeAttribute('aria-current');
+      option.setAttribute('aria-current', 'true');
+    };
+
+    const filterCountries = () => {
+      const query = search.value.trim().toLowerCase();
+      let visible = 0;
+      for (const option of options) {
+        const text = `${option.dataset.countryName} ${option.dataset.callingCode}`.toLowerCase();
+        const matches = text.includes(query);
+        option.closest('li')!.hidden = !matches;
+        if (matches) visible++;
+      }
+      empty.hidden = visible > 0;
+    };
+
+    const formatPhone = () => {
+      const original = phone.value;
+      if (!phoneCharacters.test(original.trim())) return;
+      const formatted = new AsYouType(country.dataset.country as CountryCode).input(original.trim());
+      if (!formatted || original === formatted) return;
+      const cursor = phone.selectionStart;
+      phone.value = formatted;
+      if (cursor === null || cursor === original.length) return;
+      const precedingDigits = original.slice(0, cursor).match(/[\p{Nd}+]/gu)?.length ?? 0;
+      const positions = [...formatted.matchAll(/[\p{Nd}+]/gu)];
+      const offset = precedingDigits ? (positions[precedingDigits - 1]?.index ?? formatted.length - 1) + 1 : 0;
+      phone.setSelectionRange(offset, offset);
+    };
+
+    const normalizedPhone = () => {
+      const value = phone.value.trim();
+      if (!value) {
+        showPhoneError('');
+        return '';
+      }
+      const parsed = phoneCharacters.test(value) ? parsePhoneNumberFromString(value, {
+        defaultCountry: country.dataset.country as CountryCode, extract: false,
+      }) : undefined;
+      if (!parsed?.isValid() || !/^\+[1-9][0-9]{6,14}$/.test(parsed.number)) {
+        showPhoneError('Enter a valid phone number for the selected country, or include an international calling code.');
+        return null;
+      }
+      if (parsed.country && parsed.country !== country.dataset.country) chooseCountry(parsed.country);
+      showPhoneError('');
+      return parsed.number;
+    };
+
+    phone.addEventListener('input', () => {
+      showPhoneError('');
+      formatPhone();
+    });
+    phone.addEventListener('blur', normalizedPhone);
+    const closePicker = () => {
+      picker.hidden = true;
+      country.setAttribute('aria-expanded', 'false');
+    };
+    const dismissOutside = (event: Event) => {
+      const target = event.target as Node;
+      if (!picker.hidden && !picker.contains(target) && !country.contains(target)) closePicker();
+    };
+
+    country.addEventListener('click', () => {
+      if (!picker.hidden) {
+        closePicker();
+        return;
+      }
+      search.value = '';
+      filterCountries();
+      picker.hidden = false;
+      picker.querySelector('.contact-country-results')?.scrollTo(0, 0);
+      const trigger = country.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - trigger.bottom;
+      picker.toggleAttribute('data-above', spaceBelow < picker.getBoundingClientRect().height + 6 && trigger.top > spaceBelow);
+      country.setAttribute('aria-expanded', 'true');
+      search.focus();
+    });
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('focusin', dismissOutside);
+    search.addEventListener('input', filterCountries);
+    picker.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closePicker();
+        country.focus();
+      } else if (event.key === 'Enter' && event.target === search) {
+        event.preventDefault();
+        options.find(option => !option.closest('li')?.hidden)?.click();
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const visible = options.filter(option => !option.closest('li')?.hidden);
+        const focused = visible.findIndex(option => option === event.target);
+        const next = event.key === 'ArrowDown' ? focused + 1 : (focused < 0 ? visible.length - 1 : focused - 1);
+        if (next < 0) search.focus();
+        else visible[next]?.focus();
+      }
+    });
+    picker.addEventListener('click', event => {
+      const option = (event.target as Element).closest<HTMLButtonElement>('[data-country-option]');
+      if (!option) return;
+      chooseCountry(option.dataset.countryOption as CountryCode);
+      showPhoneError('');
+      formatPhone();
+      closePicker();
+      phone.focus();
+    });
+    form.addEventListener('reset', () => {
+      closePicker();
+      chooseCountry(defaultCode);
+      showPhoneError('');
+    });
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+
+      const number = normalizedPhone();
+      if (number === null) {
+        phone.reportValidity();
+        return;
+      }
+
+      if (form.dataset.preview === 'true') {
+        showStatus('Preview mode. Your request was not sent.', 'error');
+        return;
+      }
+
+      submit.disabled = true;
+      showStatus('Sending your request…', 'pending');
+      try {
+        const data = new FormData(form);
+        data.set('phone', number);
+        const fields = Object.fromEntries(data);
+        const body = JSON.stringify(fields);
+        if (previous?.body !== body) previous = { body, id: crypto.randomUUID() };
+        const response = await fetch(form.action, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ ...fields, request_id: previous.id }),
+          signal: AbortSignal.timeout(15_000),
+          credentials: 'omit',
+          redirect: 'error',
+        });
+
+        if (response.status === 429) {
+          showStatus('Too many requests. Please wait a minute and try again.', 'error');
+        } else if (response.status === 400) {
+          showStatus('Check your name, email address, phone number and project details, then try again.', 'error');
+        } else if (response.status === 409) {
+          previous = undefined;
+          showStatus('Please try sending your request again.', 'error');
+        } else if (response.ok && (await response.json()).saved === true) {
+          form.reset();
+          previous = undefined;
+          showStatus('Request received. Thank you for getting in touch. We’ll get back to you as soon as possible.', 'success');
+          status.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        } else {
+          showStatus('We couldn’t save your request. Try again or email us directly.', 'error');
+        }
+      } catch {
+        showStatus('We couldn’t confirm your request. Try again or email us directly.', 'error');
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+</script>

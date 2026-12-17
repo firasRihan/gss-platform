@@ -1,0 +1,35 @@
+---
+import { archivalPhotoSizes, archivalProjectPhotos, entryPhoto, isReconstruction, projectImage, projectPath, type Entry, type WebsiteProject } from '../content/site';
+import ProjectMetric from './ProjectMetric.astro';
+
+interface Props {
+  project: WebsiteProject;
+  entry: Entry;
+  lead?: boolean;
+  category?: string;
+}
+
+const { project, entry, lead = false, category } = Astro.props;
+const metric = project.metric ?? entry.figures?.[0];
+const photo = entryPhoto(project.key, entry, 'main', project.managed ? '' : projectImage(project.key), project.alt);
+const archival = !entry.images?.main && !isReconstruction(photo.src) ? archivalProjectPhotos[project.key] : undefined;
+const sizes = archival ? archivalPhotoSizes : photo.srcset ? '(max-width: 720px) calc(100vw - 48px), 34vw' : undefined;
+---
+<article class:list={['case-card', { 'case-card-lead': lead, 'case-card-text-only': !photo.src }]} data-category={category}>
+  <a href={projectPath(project.key)} aria-label={entry.title}>
+    {photo.src && <div class:list={['case-card-photo', { 'case-card-photo-archive': !!archival }]}>
+      <img width={archival?.width} height={archival?.height} {...photo} sizes={sizes} loading="lazy" decoding="async" />
+    </div>}
+    <div class="case-card-copy">
+      <p class="case-location">{project.location} · {project.type}</p>
+      <h3>{entry.title}</h3>
+      <p class="case-summary">{entry.summary}</p>
+      {metric && <ProjectMetric metric={metric} />}
+      <span class="case-action">View case study</span>
+    </div>
+  </a>
+</article>
+
+<style>
+  .case-card-text-only > a { grid-template-rows: 1fr; }
+</style>

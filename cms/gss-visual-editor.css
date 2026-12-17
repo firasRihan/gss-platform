@@ -1,0 +1,50 @@
+.gss-editor-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	padding: 12px 16px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+}
+.gss-editor-toolbar label { font-weight: 600; }
+.gss-editor-toolbar select { max-width: min(100%, 28rem); }
+.gss-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+.gss-editor [hidden] { display: none; }
+.gss-project-fields {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	width: 100%;
+	padding-top: 8px;
+	border-top: 1px solid #dcdcde;
+}
+#gss-editor-status { min-height: 1.5em; }
+#gss-editor-status[data-error] { color: #8a2424; }
+#gss-canvas:not([hidden]) {
+	display: block;
+	width: 100%;
+	height: max(420px, calc(100dvh - 210px));
+	border: 1px solid #c3c4c7;
+	background: #eef4eb;
+	box-sizing: border-box;
+}
+
+#gss-project-trash {
+	box-sizing: border-box;
+	width: min(420px, calc(100% - 32px));
+	padding: 24px;
+	border: 1px solid #c3c4c7;
+	border-radius: 8px;
+	background: #fff;
+	color: #1d2327;
+	box-shadow: 0 16px 48px rgb(0 0 0 / .22);
+}
+#gss-project-trash::backdrop { background: rgb(0 0 0 / .48); }
+#gss-project-trash h2 { margin: 0; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+#gss-project-trash p { margin: 8px 0 20px; }
+.gss-project-trash-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+#gss-project-trash button { min-height: 36px; }
+#gss-project-trash .button-primary { background: #b32d2e; border-color: #b32d2e; }
+#gss-project-trash .button-primary:is(:hover, :focus) { background: #8a2424; border-color: #8a2424; }

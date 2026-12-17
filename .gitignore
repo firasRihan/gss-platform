@@ -1,0 +1,16 @@
+/.astro/
+/dist/
+/node_modules/
+/tmp/
+/.env
+/.env.*
+
+# Local development tools and design sessions
+/.agents/
+/.codex/
+/.impeccable/
+
+# Commercial documents and exported deliverables
+/scripts/create_*quot*.py
+/output/*
+!/output/photo-restoration-review/

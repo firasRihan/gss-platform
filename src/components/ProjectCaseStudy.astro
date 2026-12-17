@@ -1,0 +1,312 @@
+---
+import ProjectMetric from './ProjectMetric.astro';
+import { projectDetails } from '../content/project-details';
+import { archivalPhotoSizes, archivalProjectPhotos, entryPhoto, isReconstruction, projectImage, projectPath, projects, type Entry, type WebsiteProject } from '../content/site';
+
+interface Props {
+  project: WebsiteProject;
+  entry: Entry;
+  content: Record<string, Entry>;
+}
+
+const { project, entry, content } = Astro.props;
+const { figures = [], photo, related = [] } = projectDetails[project.key as keyof typeof projectDetails] ?? {};
+const editor = !!process.env.GSS_EDITOR_ORIGIN;
+const editorPlaceholders = editor && project.managed;
+const metrics = project.metric ? [project.metric, ...figures] : figures;
+const customFigures = entry.figures ?? [];
+const mainPhoto = entryPhoto(project.key, entry, 'main', project.managed ? '' : projectImage(project.key), project.alt);
+const supportingPhoto = entryPhoto(project.key, entry, 'detail', photo ? projectImage(photo.key) : '', photo?.alt ?? '');
+const archive = !entry.images?.main && !isReconstruction(mainPhoto.src) ? archivalProjectPhotos[project.key] : undefined;
+const compactDetail = !entry.images?.detail && !isReconstruction(supportingPhoto.src) && photo && photo.width < 400;
+const supportingCaption = entry.supportingCaption ?? (project.managed ? '' : entry.images?.detail?.alt ?? photo?.caption ?? '');
+const relatedProjects = related.map(key => projects.find(project => project.key === key)!);
+---
+
+<section class:list={['page-intro', 'interior-hero', 'case-intro', { 'has-photo': mainPhoto.src }]}>
+  <div class="page-copy" data-enter>
+    <a class="back-link" href="/projects/#portfolio">All projects</a>
+    <h1 data-gss-text="title" data-gss-value={entry.title} data-gss-placeholder="Project title">{entry.title || 'Project title'}</h1>
+    <p data-gss-text="summary" data-gss-value={entry.summary} data-gss-placeholder="Add a short project summary.">{entry.summary || 'Add a short project summary.'}</p>
+  </div>
+  {archive ? <figure class="case-photo case-photo-archive case-photo-hero">
+    <img width={archive.width} height={archive.height} {...mainPhoto} sizes={archivalPhotoSizes} data-gss-image="main" fetchpriority="high" />
+    <figcaption data-gss-caption="main">{archive.caption}</figcaption>
+  </figure> : mainPhoto.src ? <div class="corner-frame interior-frame">
+    <img class="page-photo" {...mainPhoto} data-gss-image="main" fetchpriority="high" />
+  </div> : editorPlaceholders && <div class="case-photo-placeholder" data-gss-add-photo="main">
+    <span>Add main photo</span>
+    <img class="page-photo" alt="" hidden />
+  </div>}
+</section>
+
+<section class="case-facts" aria-label="Project at a glance">
+  <dl>
+    <div>
+      <dt>Location</dt>
+      <dd data-gss-text={project.managed ? 'location' : undefined} data-gss-value={project.location} data-gss-placeholder="Add location">{project.location || 'Add location'}</dd>
+    </div>
+    <div>
+      <dt>Scope</dt>
+      <dd data-gss-text={project.managed ? 'scope' : undefined} data-gss-value={project.type} data-gss-placeholder="Add scope">{project.type || 'Add scope'}</dd>
+    </div>
+  </dl>
+  {(metrics.length > 0 || customFigures.length > 0 || editor) &&
+    <div class="case-figures" data-gss-editor-only={!metrics.length && !customFigures.length ? '' : undefined}>
+      {(metrics.length > 0 || customFigures.length > 0) && <ul aria-label="Project figures">
+        {metrics.map(metric => <li><ProjectMetric metric={metric} /></li>)}
+        {customFigures.map(metric => <li data-gss-figure-display><ProjectMetric metric={metric} /></li>)}
+      </ul>}
+      {editor && <div class="case-figure-editor" data-gss-editor-only>
+        <div class="case-figure-rows" data-gss-figure-rows></div>
+        <button type="button" class="case-editor-action" data-gss-figure-add>Add figure</button>
+        <template data-gss-figure-template>
+          <fieldset>
+            <legend>Project figure</legend>
+            <div class="case-figure-inputs">
+              <label>Value <input data-field="value" type="number" min="0" max="999999999999.99" step=".01" placeholder="1000" /></label>
+              <label>Unit <input data-field="unit" maxlength="64" placeholder="tonnes" /></label>
+              <label class="case-figure-caption">Caption <input data-field="qualifier" maxlength="240" /></label>
+            </div>
+            <div class="case-figure-actions">
+              <label><input data-field="animate" type="checkbox" /> Count up on scroll</label>
+              <button type="button" class="case-editor-action" data-gss-figure-remove>Remove figure</button>
+            </div>
+          </fieldset>
+        </template>
+      </div>}
+    </div>}
+</section>
+
+{(entry.sections.length > 0 || supportingPhoto.src || editor) &&
+<section class:list={['case-details', { 'case-details-editor-empty': !entry.sections.length && !supportingPhoto.src }]} aria-label="Case study">
+  {(entry.sections.length > 0 || editor) &&
+    <div class="case-text-flow" data-gss-editor-only={!entry.sections.length ? '' : undefined}>
+      <div class="case-text" data-gss-sections>
+        {entry.sections.map(([heading, ...paragraphs], index) => <section>
+          <h2 data-gss-text={`section:${index}:0`}>{heading}</h2>
+          {paragraphs.map((paragraph, part) => {
+            const rich = entry.richSections?.[index]?.[part + 1];
+            return <div class="case-body" data-gss-rich data-gss-text={`section:${index}:${part + 1}`} data-gss-value={paragraph}>
+              {rich ? <Fragment set:html={rich} /> : paragraph}
+            </div>;
+          })}
+        </section>)}
+      </div>
+      {editor && <button type="button" class="case-editor-action" data-gss-editor-only data-gss-section-add>Add text section</button>}
+    </div>}
+  {(supportingPhoto.src || editor) && <figure class:list={['case-photo', { 'case-photo-archive': compactDetail }]} data-gss-editor-only={!supportingPhoto.src ? '' : undefined}>
+    {supportingPhoto.src
+      ? <img width={photo?.width} height={photo?.height} {...supportingPhoto} sizes={compactDetail ? archivalPhotoSizes : supportingPhoto.sizes} data-gss-image="detail" loading="lazy" />
+      : <div class="case-photo-placeholder" data-gss-add-photo="detail"><span>Add supporting photo</span><img alt="" hidden /></div>}
+    {(supportingCaption || editor) && <figcaption
+      data-gss-text="supportingCaption"
+      data-gss-value={supportingCaption}
+      data-gss-placeholder="Add photo caption"
+      data-gss-editor-only={!supportingCaption ? '' : undefined}
+    >{supportingCaption || 'Add photo caption'}</figcaption>}
+  </figure>}
+</section>}
+
+{relatedProjects.length > 0 && <section class="case-related" aria-labelledby="case-related-title">
+  <h2 id="case-related-title">Related projects</h2>
+  <ul>
+    {relatedProjects.map(relatedProject => {
+      const relatedEntry = content[relatedProject.key];
+      const relatedPhoto = entryPhoto(relatedProject.key, relatedEntry, 'main', projectImage(relatedProject.key), '');
+      return <li>
+        <a href={projectPath(relatedProject.key)}>
+          <div class="case-related-image">
+            <img {...relatedPhoto} alt="" loading="lazy" decoding="async" />
+          </div>
+          <span>{relatedEntry.title}</span>
+        </a>
+      </li>;
+    })}
+  </ul>
+</section>}
+
+<style>
+  [data-gss-editor-only] { display: none; }
+  :global(html[data-gss-editing]) [data-gss-editor-only] { display: revert; }
+  :global(html[data-gss-editing]) [data-gss-figure-display],
+  :global(html[data-gss-editing]) .case-figures ul:empty { display: none; }
+  .case-editor-action {
+    border: 1px solid currentColor;
+    background: transparent;
+    color: inherit;
+    border-radius: 4px;
+    padding: 8px 12px;
+    cursor: pointer;
+  }
+  .case-editor-action:disabled { cursor: default; opacity: .55; }
+  .case-text-flow > .case-editor-action { margin-top: 22px; color: var(--gss-teal); }
+  .case-figure-editor { margin-top: 12px; }
+  .case-figure-rows { display: grid; gap: 12px; margin-bottom: 12px; }
+  .case-figure-rows :global(fieldset) { margin: 0; min-width: 0; padding: 12px; border: 1px solid #a8c7b7; }
+  .case-figure-rows :global(legend) { padding-inline: 6px; font-weight: 650; }
+  .case-figure-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+  .case-figure-caption { grid-column: 1 / -1; }
+  .case-figure-inputs input { display: block; width: 100%; color: #22342b; background: #f5f8f3; font: inherit; padding: 6px 8px; border: 1px solid #a8c7b7; border-radius: 4px; }
+  .case-figure-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .case-photo-placeholder, .case-details-editor-empty { display: none; }
+  :global(html[data-gss-editing]) .case-photo-placeholder {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1.48;
+    background: #dce9df;
+    color: var(--gss-teal);
+    border: 1px dashed #648579;
+  }
+  .case-photo-placeholder img:not([hidden]) { width: 100%; height: auto; display: block; }
+  :global(html[data-gss-editing]) .case-details-editor-empty { display: grid; }
+  @media (min-width: 851px) {
+    :global(html[data-gss-editing]) .case-intro:has(.case-photo-placeholder) { grid-template-columns: 1fr 1fr; }
+  }
+  .case-intro h1 { font-size: clamp(38px, 4.5vw, 76px); }
+
+  .case-facts {
+    display: flex;
+    gap: clamp(24px, 4vw, 64px);
+    align-items: stretch;
+    padding: clamp(26px, 3.4vw, 48px) var(--gss-gutter);
+    color: #f5f8f3;
+    background: #1d4c41;
+  }
+  .case-facts dl, .case-facts ul {
+    display: flex;
+    flex: 1;
+    gap: clamp(16px, 2vw, 32px);
+    margin: 0;
+    padding: 0;
+  }
+  .case-facts :is(dl > div, li) { flex: 1; min-width: 0; }
+  .case-figures {
+    flex: 2;
+    min-width: 0;
+    padding-inline-start: clamp(24px, 4vw, 64px);
+    border-inline-start: 1px solid #648579;
+  }
+  .case-figures ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    list-style: none;
+  }
+  .case-facts dt, .case-facts :global(.case-metric > span) { font-size: .9rem; color: #d4e5d7; }
+  .case-facts dd { margin: 6px 0 0; font-weight: 650; font-size: clamp(17px, 1.5vw, 22px); }
+  .case-facts :global(.case-metric > strong) {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--gss-green);
+    font-size: clamp(25px, 2.55vw, 42px);
+    line-height: 1;
+  }
+
+  .case-details, .case-related {
+    padding: clamp(48px, 7vw, 104px) var(--gss-gutter);
+    color: var(--gss-ink);
+  }
+  .case-details {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(28px, 5vw, 80px);
+    background: #f7f9f5;
+  }
+  .case-text > section + section { margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--gss-line); }
+  .case-details h2, .case-related h2 {
+    color: var(--gss-teal);
+    font-size: clamp(26px, 3vw, 42px);
+    line-height: 1.14;
+    letter-spacing: -.035em;
+    text-wrap: balance;
+  }
+  .case-text .case-body {
+    --case-body-font-size: clamp(17px, 1.4vw, 20px);
+    margin-top: 12px;
+    font-size: var(--case-body-font-size);
+    line-height: 1.65;
+    max-width: 65ch;
+  }
+  .case-body :global(:is(i, em)) { color: inherit; font-style: italic; font-size: inherit; }
+  .case-body :global(:is([data-gss-size="1"], font[size="1"])) { font-size: var(--case-body-font-size); }
+  .case-body :global(:is([data-gss-size="2"], font[size="2"])) { font-size: 16px; }
+  .case-body :global(:is([data-gss-size="3"], font[size="3"])) { font-size: 18px; }
+  .case-body :global(:is([data-gss-size="4"], font[size="4"])) { font-size: 20px; }
+  .case-body :global(:is([data-gss-size="5"], font[size="5"])) { font-size: 24px; }
+  .case-body :global(:is([data-gss-size="6"], font[size="6"])) { font-size: 28px; }
+  .case-body :global([data-gss-color="#223229"]), :global(.gss-rich-color[data-gss-color="#223229"]) { color: var(--gss-ink); }
+  .case-body :global([data-gss-color="#075b5e"]), :global(.gss-rich-color[data-gss-color="#075b5e"]) { color: var(--gss-teal); }
+  .case-body :global([data-gss-color="#1d4c41"]), :global(.gss-rich-color[data-gss-color="#1d4c41"]) { color: #1d4c41; }
+  .case-body :global([data-gss-color="#52665b"]), :global(.gss-rich-color[data-gss-color="#52665b"]) { color: #52665b; }
+  :global(.gss-rich-color[data-gss-color="#97d664"]) { color: var(--gss-green); }
+  .case-body :global(:is([data-gss-color="#97d664"], font[color="#97d664" i])) { color: var(--gss-green); }
+  .case-body :global(:is([data-gss-color="#97d664"], font[color="#97d664" i]) a) { color: inherit; }
+  .case-body :global(a) { color: var(--gss-teal); text-decoration: underline; text-underline-offset: .18em; }
+  .case-body :global(ul), .case-body :global(ol) { padding-inline-start: 1.5em; margin-block: .4em; }
+  .case-photo { margin: 0; min-width: 0; }
+  .case-details > .case-photo:only-child { grid-column: 1 / -1; justify-self: center; }
+  .case-photo img { display: block; width: 100%; height: auto; }
+  .case-photo figcaption {
+    background: #dce9df;
+    color: #26483c;
+    padding: 12px 16px;
+    font-size: .9rem;
+  }
+  .case-photo-archive {
+    width: 100%;
+    max-width: 380px;
+  }
+  .case-photo-archive img { max-height: none; }
+  .case-photo-hero { justify-self: center; }
+  .case-related { color: #f5f8f3; background: var(--terrain-deep); }
+  .case-related h2 { color: inherit; }
+  .case-related ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(20px, 3.5vw, 52px);
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .case-related a {
+    display: grid;
+    height: 100%;
+    grid-template-rows: auto 1fr;
+    background: #1d4c41;
+  }
+  .case-related a:focus-visible { outline-color: var(--gss-green); }
+  .case-related-image { aspect-ratio: 2.15; overflow: hidden; }
+  .case-related img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .case-related a > span {
+    padding: clamp(16px, 2.5vw, 32px);
+    font-size: clamp(20px, 2.25vw, 32px);
+    font-weight: 700;
+    line-height: 1.22;
+    overflow-wrap: anywhere;
+    text-decoration: underline;
+    text-decoration-color: #bfe1b4;
+    text-underline-offset: .2em;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .case-related a:hover > span { text-decoration-thickness: 2px; }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .case-related img { transition: transform 430ms var(--ease-out); }
+    .case-related a:hover img { transform: scale(1.03); }
+  }
+
+  @media (max-width: 850px) {
+    .case-intro.has-photo { grid-template-columns: 1fr; }
+    .case-facts { flex-direction: column; }
+    .case-figures { padding: 20px 0 0; border-inline-start: 0; border-top: 1px solid #648579; }
+    .case-details { grid-template-columns: 1fr; }
+    .case-photo:not(.case-photo-archive) { max-width: 540px; }
+    .case-photo-hero { justify-self: start; }
+  }
+
+  @media (max-width: 520px) {
+    .case-related ul { grid-template-columns: 1fr; }
+  }
+</style>

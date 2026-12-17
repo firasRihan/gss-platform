@@ -1,0 +1,38 @@
+---
+import { projectDetails } from '../content/project-details';
+import { entryPhoto, projectImage, projectPath, type Entry, type WebsiteProject } from '../content/site';
+
+interface Props {
+  project: WebsiteProject;
+  entry: Entry;
+}
+
+const { project, entry } = Astro.props;
+const key = project.key;
+const isSaida = key === 'saida';
+const detail = projectDetails[key as keyof typeof projectDetails]?.photo;
+const main = {
+  ...entryPhoto(key, entry, 'main', project.managed ? '' : projectImage(key), project.alt),
+  caption: isSaida && !entry.images?.main ? 'Public park' : undefined,
+};
+const supporting = {
+  ...entryPhoto(key, entry, 'detail', detail ? projectImage(detail.key) : '', detail?.alt ?? ''),
+  caption: entry.supportingCaption ?? (entry.images?.detail ? undefined : isSaida ? 'During rehabilitation' : detail?.caption),
+};
+const photos = (isSaida ? [supporting, main] : [main, supporting]).filter(photo => photo.src);
+---
+
+<article class="home-project-feature" data-project-key={key}>
+  <div class="home-project-copy">
+    <p class="case-location">{project.location} · {project.type}</p>
+    <h3>{entry.title}</h3>
+    <p>{entry.summary}</p>
+    <a class="inline-link" href={projectPath(key)}>{isSaida ? 'Read the Saida case study' : 'Read the case study'}</a>
+  </div>
+  <div class:list={['home-project-photos', { 'home-project-photo-single': photos.length === 1 }]}>
+    {photos.map(({ caption, ...photo }) => <figure>
+      <img {...photo} loading="lazy" decoding="async" />
+      {caption && <figcaption>{caption}</figcaption>}
+    </figure>)}
+  </div>
+</article>

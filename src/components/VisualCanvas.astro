@@ -1,0 +1,602 @@
+---
+interface Props { origin: string }
+const { origin } = Astro.props;
+---
+<div id="gss-visual-canvas" data-origin={origin} hidden></div>
+
+<style is:global>
+  #gss-visual-canvas:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+  #gss-visual-canvas button {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid #b8d8a4;
+    border-radius: 50%;
+    background: #123d35;
+    color: #fff;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  #gss-visual-canvas button:hover { background: #075b5e; }
+  #gss-visual-canvas button:focus-visible { outline: 3px solid #97d664; outline-offset: 2px; }
+  #gss-visual-canvas button svg { width: 16px; height: 16px; stroke-width: 1.7; }
+  html[data-gss-editing] [data-gss-text][contenteditable] {
+    outline: 2px solid #97d664;
+    outline-offset: 6px;
+    white-space: pre-wrap;
+    cursor: text;
+    min-block-size: 1lh;
+  }
+  html[data-gss-editing] .page-copy, html[data-gss-editing] .hero-copy { animation: none; }
+  .gss-rich-tools, .gss-section-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-block: 8px;
+  }
+  .gss-rich-tools button, .gss-section-actions button {
+    border: 1px solid #769b85;
+    background: #eef4eb;
+    color: #075b5e;
+    border-radius: 4px;
+    padding: 5px 8px;
+    cursor: pointer;
+  }
+  .gss-rich-tools button[data-tooltip] {
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: 36px;
+    block-size: 36px;
+    padding: 0;
+  }
+  .gss-rich-tools button:is(:hover, [aria-pressed="true"], [aria-expanded="true"]) { background: #dce9df; }
+  .gss-rich-size { display: flex; align-items: center; gap: 6px; color: #123d35; font-size: 14px; }
+  .gss-rich-size select {
+    min-block-size: 36px;
+    padding: 0 6px;
+    border: 1px solid #769b85;
+    border-radius: 4px;
+    background: #eef4eb;
+    color: #075b5e;
+    font: inherit;
+  }
+  .gss-rich-size select:focus-visible { outline: 3px solid var(--gss-teal); outline-offset: 2px; }
+  .gss-rich-tools button svg { width: 18px; height: 18px; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .gss-rich-tools button[data-tooltip]:is(:hover, :focus-visible)::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    inset-block-end: calc(100% + 5px);
+    inset-inline-start: 0;
+    z-index: 2;
+    border-radius: 4px;
+    background: #123d35;
+    color: #fff;
+    padding: 4px 8px;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 550;
+    line-height: 1.4;
+    pointer-events: none;
+  }
+  .gss-rich-link:not([hidden]), .gss-rich-colors:not([hidden]) {
+    display: flex;
+    flex-basis: 100%;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .gss-rich-color::before {
+    content: '';
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    background: currentColor;
+  }
+  .gss-rich-link input { min-width: 0; max-width: 100%; }
+</style>
+
+<script>
+  import type { Entry } from '../content/site';
+
+  const textColors = [
+    ['Ink', '#223229'], ['Teal', '#075b5e'], ['Forest green', '#1d4c41'],
+    ['Gray-green', '#52665b'], ['Light green', '#97d664'],
+  ] as const;
+  const fontSizes = [
+    ['1', 'Default'], ['2', '16 px'], ['3', '18 px'], ['4', '20 px'], ['5', '24 px'], ['6', '28 px'],
+  ] as const;
+  const toolbarIcons = {
+    bold: 'M6 4h7a4 4 0 0 1 0 8H6m0-8v16h8a4 4 0 0 0 0-8h-1',
+    italic: 'M11 4h8M5 20h8m1-16L10 20',
+    underline: 'M6 4v7a6 6 0 0 0 12 0V4M4 21h16',
+    insertUnorderedList: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
+    insertOrderedList: 'M11 6h10m-10 6h10m-10 6h10M4 4l2-1v6m-2 0h4m-4 6a2 2 0 1 1 3 2l-3 3h4',
+    createLink: 'M10 13a4 4 0 0 0 6 .5l4-4a4 4 0 0 0-5.7-5.7l-2.3 2.3m2 4.9a4 4 0 0 0-6-.5l-4 4a4 4 0 0 0 5.7 5.7l2.3-2.3',
+    unlink: 'M10 15l-2 2a3.5 3.5 0 0 1-5-5l3-3m8 0l2-2a3.5 3.5 0 0 1 5 5l-3 3M3 3l18 18',
+    removeFormat: 'M4 5h16M14 5l-4 11m-5 4h8m3-3l5 5m0-5l-5 5',
+    foreColor: 'M5 17l7-13 7 13M8 12h8M4 21h16',
+    apply: 'm5 12 4 4L19 6',
+  };
+
+  function convertTextFormatting(root: HTMLElement, editing: boolean) {
+    // Native commands use font elements while editing. Store preset spans for the public site's CSP.
+    const colorAttribute = editing ? 'data-gss-color' : 'color';
+    const sizeAttribute = editing ? 'data-gss-size' : 'size';
+    const selector = editing ? 'span:is([data-gss-color], [data-gss-size])' : 'font';
+    for (const element of root.querySelectorAll(selector)) {
+      const color = element.getAttribute(colorAttribute)?.toLowerCase();
+      const size = element.getAttribute(sizeAttribute);
+      const replacement = document.createElement(editing ? 'font' : 'span');
+      if (color && textColors.some(([, value]) => value === color)) {
+        replacement.setAttribute(editing ? 'color' : 'data-gss-color', color);
+      }
+      if (size && fontSizes.some(([value]) => value === size)) {
+        replacement.setAttribute(editing ? 'size' : 'data-gss-size', size);
+      }
+      if (replacement.hasAttributes()) {
+        replacement.append(...element.childNodes);
+        element.replaceWith(replacement);
+      } else {
+        element.replaceWith(...element.childNodes);
+      }
+    }
+  }
+
+  const overlay = document.querySelector<HTMLElement>('#gss-visual-canvas');
+  const origin = overlay?.dataset.origin;
+  if (overlay && origin && window.parent !== window && new URLSearchParams(location.search).get('gss-edit') === '1') {
+    const send = (kind: string, props = {}) => window.parent.postMessage({ kind, ...props }, origin);
+    let textNodes = [...document.querySelectorAll<HTMLElement>('[data-gss-text]')];
+    const photos = [...document.querySelectorAll<HTMLImageElement>('img[data-gss-image]')];
+    const photoPlaceholders = [...document.querySelectorAll<HTMLElement>('[data-gss-add-photo]')];
+    const sectionRoot = document.querySelector<HTMLElement>('[data-gss-sections]');
+    const figureRows = document.querySelector<HTMLElement>('[data-gss-figure-rows]');
+    const figureTemplate = document.querySelector<HTMLTemplateElement>('[data-gss-figure-template]');
+    const figureAdd = document.querySelector<HTMLButtonElement>('[data-gss-figure-add]');
+    let sectionShape = [...(sectionRoot?.children ?? [])].map(section => section.children.length).join(',');
+    const originals = new Map(textNodes.map(node => [node, {
+      value: node.dataset.gssValue ?? node.textContent,
+      children: [...node.childNodes].map(child => child.cloneNode(true)),
+    }]));
+    const sources = new Map(photos.map(photo => [photo, { src: photo.src, srcset: photo.srcset, alt: photo.alt }]));
+    const captions = [...document.querySelectorAll<HTMLElement>('[data-gss-caption]')]
+      .map(element => ({ element, original: element.textContent }));
+    let controls: { element: HTMLElement; button: HTMLButtonElement }[] = [];
+    let frame = 0;
+    let active: HTMLElement | null = null;
+    let activeToolbar: HTMLElement | null = null;
+    let toolbarEvents: AbortController | undefined;
+    const observer = new ResizeObserver(position);
+
+    function position() {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        for (const { element, button } of controls) {
+          const rect = element.getBoundingClientRect();
+          button.hidden = !rect.width || rect.bottom < 0 || rect.top > innerHeight;
+          button.style.left = `${Math.max(0, Math.min(rect.right - 34, innerWidth - 34))}px`;
+          button.style.top = `${Math.max(0, rect.top - 16)}px`;
+        }
+      });
+    }
+
+    function pencil(element: HTMLElement, label: string, action: () => void) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', label);
+      button.title = label;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS(svg.namespaceURI, 'path');
+      path.setAttribute('d', 'M4 20l4.5-1 11-11-3.5-3.5-11 11L4 20ZM14.5 6l3.5 3.5');
+      svg.append(path);
+      button.append(svg);
+      button.addEventListener('click', action);
+      overlay!.append(button);
+      return { element, button };
+    }
+
+    function startText(node: HTMLElement) {
+      if (active === node) { node.focus(); return; }
+      if (active) endText(active);
+      const rich = node.hasAttribute('data-gss-rich');
+      if ((!rich || !node.dataset.gssValue) && node.dataset.gssValue !== undefined && node.dataset.gssValue !== node.textContent) {
+        node.textContent = node.dataset.gssValue;
+      }
+      node.contentEditable = rich ? 'true' : 'plaintext-only';
+      node.setAttribute('role', 'textbox');
+      node.setAttribute('aria-label', node.dataset.gssText === 'title' ? 'Page title' : 'Edit text');
+      active = node;
+      if (rich) {
+        convertTextFormatting(node, true);
+        toolbarEvents = new AbortController();
+        activeToolbar = richTools(node, toolbarEvents.signal);
+      }
+      node.focus();
+    }
+
+    function notifyText(node: HTMLElement) {
+      node.dataset.gssValue = node.innerText;
+      const rich = node.hasAttribute('data-gss-rich') ? node.cloneNode(true) as HTMLElement : undefined;
+      if (rich) convertTextFormatting(rich, false);
+      send('gss:text', {
+        field: node.dataset.gssText, value: node.innerText,
+        html: rich?.innerHTML,
+      });
+    }
+
+    function endText(node: HTMLElement) {
+      node.removeAttribute('contenteditable');
+      node.removeAttribute('role');
+      node.removeAttribute('aria-label');
+      if (!node.dataset.gssValue && node.dataset.gssPlaceholder) node.textContent = node.dataset.gssPlaceholder;
+      if (active === node) {
+        activeToolbar?.remove();
+        activeToolbar = active = null;
+        toolbarEvents?.abort();
+        toolbarEvents = undefined;
+        if (node.hasAttribute('data-gss-rich')) convertTextFormatting(node, false);
+      }
+    }
+
+    function actionButton(label: string, action: () => void) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.addEventListener('click', action);
+      return button;
+    }
+
+    function iconButton(label: string, icon: keyof typeof toolbarIcons, action: () => void) {
+      const button = actionButton(label, action);
+      button.textContent = '';
+      button.dataset.tooltip = label;
+      button.setAttribute('aria-label', label);
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS(svg.namespaceURI, 'path');
+      path.setAttribute('d', toolbarIcons[icon]);
+      svg.append(path);
+      button.append(svg);
+      return button;
+    }
+
+    function richTools(node: HTMLElement, signal: AbortSignal) {
+      const toolbar = document.createElement('div');
+      toolbar.className = 'gss-rich-tools';
+      toolbar.setAttribute('role', 'group');
+      toolbar.setAttribute('aria-label', 'Text formatting');
+      let range: Range | undefined;
+      const toggles = new Map<string, HTMLButtonElement>();
+      const sizeSelect = document.createElement('select');
+      sizeSelect.setAttribute('aria-label', 'Font size');
+      for (const [value, label] of fontSizes) sizeSelect.add(new Option(label, value));
+      function rememberSelection() {
+        const selection = window.getSelection();
+        if (selection?.rangeCount && node.contains(selection.getRangeAt(0).commonAncestorContainer)) {
+          range = selection.getRangeAt(0).cloneRange();
+          const start = range.startContainer;
+          const element = start instanceof Element ? start : start.parentElement;
+          sizeSelect.value = element?.closest('font[size]')?.getAttribute('size') ?? '1';
+          for (const [name, button] of toggles) button.setAttribute('aria-pressed', String(document.queryCommandState(name)));
+        }
+      }
+      function command(name: string, value?: string) {
+        rememberSelection();
+        node.focus();
+        if (range && node.contains(range.commonAncestorContainer)) {
+          const selection = window.getSelection();
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+        }
+        if (name === 'foreColor' || name === 'fontSize') document.execCommand('styleWithCSS', false, 'false');
+        document.execCommand(name, false, value);
+        rememberSelection();
+        notifyText(node);
+      }
+      document.addEventListener('selectionchange', rememberSelection, { signal });
+      sizeSelect.addEventListener('pointerdown', rememberSelection);
+      sizeSelect.addEventListener('change', () => command('fontSize', sizeSelect.value));
+      const sizeLabel = document.createElement('label');
+      sizeLabel.className = 'gss-rich-size';
+      sizeLabel.append('Size', sizeSelect);
+      toolbar.append(sizeLabel);
+      for (const [label, name] of [
+        ['Bold', 'bold'], ['Italic', 'italic'], ['Underline', 'underline'],
+        ['Bulleted list', 'insertUnorderedList'], ['Numbered list', 'insertOrderedList'],
+      ] as const) {
+        const button = iconButton(label, name, () => command(name));
+        button.setAttribute('aria-pressed', 'false');
+        toggles.set(name, button);
+        button.addEventListener('pointerdown', event => { rememberSelection(); event.preventDefault(); });
+        toolbar.append(button);
+      }
+      const colors = document.createElement('div');
+      colors.className = 'gss-rich-colors';
+      colors.id = 'gss-rich-colors';
+      colors.hidden = true;
+      colors.setAttribute('role', 'group');
+      colors.setAttribute('aria-label', 'GSS text colors');
+      const colorButton = iconButton('Text color', 'foreColor', () => {
+        rememberSelection();
+        linkFields.hidden = true;
+        colors.hidden = !colors.hidden;
+        colorButton.setAttribute('aria-expanded', String(!colors.hidden));
+        if (!colors.hidden) colors.querySelector('button')?.focus();
+      });
+      colorButton.setAttribute('aria-expanded', 'false');
+      colorButton.setAttribute('aria-controls', colors.id);
+      colorButton.addEventListener('pointerdown', rememberSelection);
+      function closeColors() {
+        colors.hidden = true;
+        colorButton.setAttribute('aria-expanded', 'false');
+      }
+      for (const [label, color] of textColors) {
+        const swatch = actionButton(label, () => {
+          command('foreColor', color);
+          closeColors();
+        });
+        swatch.textContent = '';
+        swatch.className = 'gss-rich-color';
+        swatch.dataset.tooltip = label;
+        swatch.dataset.gssColor = color;
+        swatch.setAttribute('aria-label', label);
+        swatch.addEventListener('pointerdown', event => { rememberSelection(); event.preventDefault(); });
+        colors.append(swatch);
+      }
+      const linkFields = document.createElement('span');
+      linkFields.className = 'gss-rich-link';
+      linkFields.hidden = true;
+      const linkInput = document.createElement('input');
+      linkInput.type = 'url';
+      linkInput.placeholder = 'https://example.com';
+      linkInput.setAttribute('aria-label', 'Link URL');
+      const applyLink = () => {
+        const url = URL.parse(linkInput.value.trim());
+        if (!url || !['https:', 'http:', 'mailto:'].includes(url.protocol)) {
+          linkInput.setCustomValidity('Enter an HTTP, HTTPS or mailto link.');
+          linkInput.reportValidity();
+          return;
+        }
+        linkInput.setCustomValidity('');
+        command('createLink', url.href);
+        linkFields.hidden = true;
+      };
+      linkInput.addEventListener('input', () => linkInput.setCustomValidity(''));
+      linkInput.addEventListener('keydown', event => {
+        if (event.key === 'Enter') { event.preventDefault(); applyLink(); }
+      });
+      const link = iconButton('Link', 'createLink', () => {
+        rememberSelection();
+        closeColors();
+        linkFields.hidden = false;
+        linkInput.focus();
+      });
+      link.addEventListener('pointerdown', rememberSelection);
+      const unlink = iconButton('Remove link', 'unlink', () => command('unlink'));
+      unlink.addEventListener('pointerdown', event => { rememberSelection(); event.preventDefault(); });
+      const clear = iconButton('Remove formatting', 'removeFormat', () => command('removeFormat'));
+      clear.addEventListener('pointerdown', event => { rememberSelection(); event.preventDefault(); });
+      linkFields.append(linkInput, iconButton('Apply link', 'apply', applyLink));
+      toolbar.append(link, unlink, colorButton, clear, linkFields, colors);
+      toolbar.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        if (!colors.hidden) {
+          colorButton.focus();
+          closeColors();
+        } else if (!linkFields.hidden) {
+          link.focus();
+          linkFields.hidden = true;
+        }
+      });
+      toolbar.addEventListener('focusout', event => {
+        if (event.relatedTarget !== node && !toolbar.contains(event.relatedTarget as Node)) endText(node);
+      });
+      node.before(toolbar);
+      return toolbar;
+    }
+
+    function bindText(node: HTMLElement) {
+      const field = node.dataset.gssText!;
+      const label = field === 'title' ? 'Edit title' : field === 'summary' ? 'Edit summary'
+        : field === 'location' ? 'Edit location' : field === 'scope' ? 'Edit scope'
+        : field === 'supportingCaption' ? 'Edit photo caption'
+        : field.endsWith(':0') ? 'Edit section heading' : 'Edit paragraph';
+      node.addEventListener('input', () => notifyText(node));
+      node.addEventListener('dblclick', () => {
+        if (active !== node) startText(node);
+      });
+      node.addEventListener('blur', event => {
+        if (!activeToolbar?.contains(event.relatedTarget as Node)) endText(node);
+      });
+      if (node.hasAttribute('data-gss-rich')) {
+        node.addEventListener('paste', event => {
+          event.preventDefault();
+          document.execCommand('insertText', false, event.clipboardData?.getData('text/plain') ?? '');
+        });
+        node.addEventListener('drop', event => event.preventDefault());
+      }
+      observer.observe(node);
+      return pencil(node, label, () => startText(node));
+    }
+
+    function syncSections(sections: string[][]) {
+      if (!sectionRoot) return;
+      const nextShape = sections.map(section => section.length).join(',');
+      if (nextShape === sectionShape) return;
+      sectionShape = nextShape;
+      const scope = [...sectionRoot.attributes].find(attribute => attribute.name.startsWith('data-astro-cid-'))?.name;
+      controls = controls.filter(({ element, button }) => {
+        if (!sectionRoot.contains(element)) return true;
+        button.remove();
+        observer.unobserve(element);
+        originals.delete(element);
+        return false;
+      });
+      textNodes = textNodes.filter(node => !sectionRoot.contains(node));
+      sectionRoot.replaceChildren(...sections.map((parts, sectionIndex) => {
+        const section = document.createElement('section');
+        if (scope) section.setAttribute(scope, '');
+        for (const [index, value] of parts.entries()) {
+          const node = document.createElement(index === 0 ? 'h2' : 'div');
+          if (scope) node.setAttribute(scope, '');
+          if (index > 0) {
+            node.className = 'case-body';
+            node.setAttribute('data-gss-rich', '');
+          }
+          node.dataset.gssText = `section:${sectionIndex}:${index}`;
+          node.dataset.gssValue = value;
+          node.dataset.gssPlaceholder = index === 0 ? 'Section heading' : 'Add a paragraph.';
+          node.textContent = value || node.dataset.gssPlaceholder;
+          originals.set(node, { value, children: [...node.childNodes].map(child => child.cloneNode(true)) });
+          textNodes.push(node);
+          controls.push(bindText(node));
+          section.append(node);
+        }
+        return section;
+      }));
+      sectionActions();
+    }
+
+    function sectionActions() {
+      if (!sectionRoot) return;
+      [...sectionRoot.children].forEach((section, index) => {
+        if (section.querySelector('.gss-section-actions')) return;
+        const controls = document.createElement('div');
+        controls.className = 'gss-section-actions';
+        controls.append(
+          actionButton('Add paragraph', () => send('gss:paragraph-add', { index })),
+          actionButton('Remove section', () => send('gss:section-remove', { index })),
+        );
+        section.append(controls);
+      });
+    }
+
+    function syncFigures(figures: NonNullable<Entry['figures']>, focus?: number) {
+      if (!figureRows || !figureTemplate || !figureAdd) return;
+      figureRows.replaceChildren(...figures.map((figure, index) => {
+        const row = figureTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
+        row.querySelector('legend')!.textContent = `Project figure ${index + 1}`;
+        for (const input of row.querySelectorAll<HTMLInputElement>('input[data-field]')) {
+          const field = input.dataset.field as keyof typeof figure;
+          if (field === 'animate') input.checked = !!figure.animate;
+          else input.value = String(figure[field]);
+          input.addEventListener('input', () => send('gss:figure-input', {
+            index, field, value: field === 'animate' ? input.checked : input.value,
+          }));
+        }
+        row.querySelector('button[data-gss-figure-remove]')?.addEventListener('click', () => send('gss:figure-remove', { index }));
+        return row;
+      }));
+      figureAdd.disabled = figures.length >= 12;
+      const fields = figureRows.querySelectorAll<HTMLInputElement>('[data-field="value"]');
+      if (focus !== undefined) fields[focus]?.focus();
+    }
+
+    function enable() {
+      if (!overlay!.hidden) return;
+      document.documentElement.dataset.gssEditing = '1';
+      overlay!.hidden = false;
+      controls = [
+        ...textNodes.map(bindText),
+        ...photos.map(photo => pencil(photo, photo.dataset.gssImage === 'main' ? 'Replace main photo' : 'Replace supporting photo',
+          () => send('gss:photo', { field: photo.dataset.gssImage }))),
+        ...photoPlaceholders.map(photo => pencil(photo, photo.dataset.gssAddPhoto === 'main' ? 'Add main photo' : 'Add supporting photo',
+          () => send('gss:photo', { field: photo.dataset.gssAddPhoto }))),
+      ];
+      sectionActions();
+      figureAdd?.addEventListener('click', () => send('gss:figure-add'));
+      document.querySelector('[data-gss-section-add]')?.addEventListener('click', () => send('gss:section-add'));
+      document.addEventListener('click', event => {
+        const link = (event.target as HTMLElement).closest?.('a');
+        if (link && !link.getAttribute('href')?.startsWith('#')) event.preventDefault();
+      }, true);
+      document.addEventListener('submit', event => event.preventDefault(), true);
+      window.addEventListener('resize', position);
+      window.addEventListener('scroll', position, { passive: true });
+      [document.body, ...photos, ...photoPlaceholders].forEach(element => observer.observe(element));
+      position();
+    }
+
+    function hydrate(entry: Entry, focusText?: string, focusFigure?: number) {
+      if (active) endText(active);
+      syncSections(entry.sections);
+      syncFigures(entry.figures ?? [], focusFigure);
+      for (const node of textNodes) {
+        const field = node.dataset.gssText;
+        const indexes = field?.match(/^section:(\d+):(\d+)$/);
+        const value = field === 'title' || field === 'summary' ? entry[field]
+          : field === 'supportingCaption' ? entry.supportingCaption ?? originals.get(node)?.value ?? ''
+          : field === 'location' || field === 'scope' ? entry.project?.[field]
+          : indexes ? entry.sections[Number(indexes[1])]?.[Number(indexes[2])] : undefined;
+        if (typeof value !== 'string') continue;
+        const original = originals.get(node)!;
+        node.dataset.gssValue = value;
+        if (node.hasAttribute('data-gss-rich') && indexes) {
+          const rich = entry.richSections?.[Number(indexes[1])]?.[Number(indexes[2])];
+          if (rich) node.innerHTML = rich;
+          else node.textContent = value || node.dataset.gssPlaceholder || '';
+        } else if (value === original.value) node.replaceChildren(...original.children.map(child => child.cloneNode(true)));
+        else node.textContent = value || node.dataset.gssPlaceholder || '';
+      }
+      for (const placeholder of photoPlaceholders) {
+        const slot = placeholder.dataset.gssAddPhoto as 'main' | 'detail';
+        const image = entry.images?.[slot];
+        const candidate = image ? URL.parse(image.url) : null;
+        const preview = placeholder.querySelector('img')!;
+        const label = placeholder.querySelector('span')!;
+        const selected = candidate?.origin === origin && !candidate.username && !candidate.password;
+        label.hidden = !!selected;
+        preview.hidden = !selected;
+        if (selected) {
+          preview.src = candidate!.href;
+          preview.alt = image!.alt;
+        } else {
+          preview.removeAttribute('src');
+        }
+      }
+      for (const photo of photos) {
+        const key = photo.dataset.gssImage as 'main' | 'detail';
+        const image = entry.images?.[key];
+        const original = sources.get(photo)!;
+        const candidate = image ? URL.parse(image.url) : null;
+        if (candidate?.origin === origin && !candidate.username && !candidate.password) {
+          photo.removeAttribute('srcset');
+          photo.src = candidate.href;
+          photo.alt = image!.alt;
+        } else {
+          photo.srcset = original.srcset;
+          photo.src = original.src;
+          photo.alt = original.alt;
+        }
+      }
+      for (const { element, original } of captions) {
+        const slot = element.dataset.gssCaption as 'main' | 'detail';
+        element.textContent = entry.images?.[slot]?.alt ?? original;
+      }
+      position();
+      const target = focusText && textNodes.find(node => node.dataset.gssText === focusText);
+      if (target) {
+        target.scrollIntoView({ block: 'center' });
+        startText(target);
+      }
+    }
+
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== origin) return;
+      if (event.data?.kind === 'gss:connect') {
+        enable();
+        send('gss:ready', { path: location.pathname });
+      } else if (event.data?.kind === 'gss:hydrate' && !overlay.hidden) {
+        hydrate(event.data.entry, event.data.focusText, event.data.focusFigure);
+      }
+    });
+  }
+</script>

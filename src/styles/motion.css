@@ -1,0 +1,70 @@
+:root{--ease-out:cubic-bezier(.23,1,.32,1);--ease-in-out:cubic-bezier(.77,0,.175,1)}
+.hero-copy{animation:hero-arrive 800ms var(--ease-out) both}
+.contour{animation:contour-arrive 1200ms var(--ease-out) both}
+@keyframes hero-arrive{from{opacity:.9;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes contour-arrive{from{opacity:0;transform:translateY(10px)}to{opacity:.7;transform:translateY(0)}}
+.project-visual,.esg>div,.closing{transition:opacity 600ms var(--ease-out),transform 600ms var(--ease-out)}
+.reveal-ready{opacity:.25;transform:translateY(24px)}
+.button{transition:background 160ms ease,transform 160ms var(--ease-out)}
+.button svg,.text-link svg{transition:transform 160ms var(--ease-out)}
+.button:hover{transform:none}
+:where(.site-header) nav a{position:relative}
+:where(.site-header) nav a::after{content:'';position:absolute;left:0;right:0;bottom:-7px;height:2px;background:#97d664;transform:scaleX(0);transform-origin:left;transition:transform 160ms var(--ease-out)}
+@media(hover:hover) and (pointer:fine){
+ .button:hover{transform:translateY(-2px)}
+ .button:hover svg,.text-link:hover svg{transform:translateX(4px)}
+ :where(.site-header) nav a:hover{text-decoration:none}
+ :where(.site-header) nav a:hover::after{transform:scaleX(1)}
+}
+.button:active{transform:scale(.97)}
+@media(prefers-reduced-motion:reduce){
+ .hero-copy,.contour{animation:none}
+ .reveal-ready{opacity:1;transform:none}
+ .button:hover,.button:active,.button:hover svg,.text-link:hover svg{transform:none}
+}
+
+.home-intro { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (mask-composite: exclude) {
+    .home-intro-playing .home-intro {
+      --intro-duration: 1300ms;
+      position: fixed;
+      z-index: 30;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      pointer-events: none;
+      background: var(--terrain-deep);
+      /* Cut the opening through the teal surface and the zooming mark together. */
+      mask-image: linear-gradient(#000, #000), url('/assets/brand/gss-intro-opening.svg');
+      mask-size: 100% 100%, 0 0;
+      mask-position: center;
+      mask-repeat: no-repeat;
+      mask-composite: exclude;
+      animation: home-intro-reveal var(--intro-duration) linear both;
+    }
+
+    .home-intro-mark {
+      display: block;
+      width: clamp(115px, 20vw, 252px);
+      height: auto;
+      animation: home-intro-zoom var(--intro-duration) both;
+    }
+  }
+}
+
+@keyframes home-intro-reveal {
+  0%, 39% { mask-size: 100% 100%, 0 0; }
+  61% { mask-size: 100% 100%, 24vmax 20vmax; }
+  81% { mask-size: 100% 100%, 115vmax 130vmax; }
+  100% { mask-size: 100% 100%, 190vmax 190vmax; }
+}
+
+@keyframes home-intro-zoom {
+  0% { opacity: 0; transform: scale(.92); animation-timing-function: var(--ease-out); }
+  20% { opacity: 1; transform: scale(1); }
+  33% { transform: scale(1.025); animation-timing-function: var(--ease-in-out); }
+  81%, 100% { transform: scale(2.6); }
+}

@@ -1,0 +1,23 @@
+.login #login h1 a {
+	width: min(184px, 100%);
+	height: 85px;
+	background: url("gss-logo-green-teal.svg") center / contain no-repeat;
+}
+
+#wpadminbar #wp-admin-bar-wp-logo > .ab-item .ab-icon {
+	width: 20px;
+}
+
+#wpadminbar #wp-admin-bar-wp-logo > .ab-item .ab-icon::before {
+	position: absolute;
+	inset: 0;
+	background: url("gss-site-icon.svg") center / 20px no-repeat;
+	content: "";
+}
+
+/* WordPress hides its logo menu on mobile, where the site icon is the visible mark. */
+@media (min-width: 783px) {
+	#wpadminbar #wp-admin-bar-wp-logo ~ #wp-admin-bar-site-name > .ab-item img.site-icon {
+		display: none;
+	}
+}

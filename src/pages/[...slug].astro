@@ -1,0 +1,141 @@
+---
+import Site from '../layouts/Site.astro';
+import AboutDirection from '../components/AboutDirection.astro';
+import ProjectCaseStudy from '../components/ProjectCaseStudy.astro';
+import TerrainSeam from '../components/TerrainSeam.astro';
+import '../styles/showcase.css';
+import '../styles/interiors.css';
+import { entryPhoto, getContent, getProjects, pages, projectImage, projectPath, type Entry, type WebsiteProject } from '../content/site';
+
+export async function getStaticPaths() {
+  return [
+    ...pages.filter(({ key }) => key !== 'projects' && key !== 'contact').map(({ path }) => ({ params: { slug: path } })),
+    ...getProjects(await getContent()).map(({ key }) => ({ params: { slug: `projects/${key}` } })),
+    ...(process.env.GSS_EDITOR_ORIGIN ? [{ params: { slug: 'projects/_new' } }] : []),
+  ];
+}
+
+const slug = Astro.params.slug?.replace(/\/$/, '') ?? '';
+const key = slug.replace(/^projects\//, '');
+const isNew = slug === 'projects/_new' && !!process.env.GSS_EDITOR_ORIGIN;
+const content = await getContent();
+const starter: Entry = { title: '', summary: '', sections: [], project: { location: '', scope: '', category: 'other' } };
+const entry = isNew ? starter : Object.hasOwn(content, key) ? content[key] : undefined;
+const project: WebsiteProject | undefined = isNew ? { key, location: '', type: '', alt: '', metric: null, managed: true }
+  : slug.startsWith('projects/') ? getProjects(content).find(item => item.key === key) : undefined;
+const pagePhotos = {
+  about: { src: '/assets/projects/operations-team.webp', alt: 'GSS operations team inside a waste treatment facility' },
+  services: { src: projectImage('amroussieh'), alt: 'Mechanical sorting equipment at Amroussieh' },
+  sustainability: { src: projectImage('saida'), alt: 'Public park on the restored Saida dumpsite' },
+};
+if (!entry || !project && !Object.hasOwn(pagePhotos, slug)) return new Response('Page not found', { status: 404 });
+const fallback = project ? { src: project.managed ? '' : projectImage(project.key), alt: project.alt } : pagePhotos[key as keyof typeof pagePhotos];
+const photo = fallback && entryPhoto(key, entry, 'main', fallback.src, fallback.alt);
+const isServices = key === 'services';
+const isAbout = key === 'about';
+const isSustainability = key === 'sustainability';
+const approach = isAbout ? entry.sections[0] : undefined;
+const sections = approach ? entry.sections.slice(1) : entry.sections;
+const indexedSections = sections.map((text, index) => ({ text, sectionIndex: index + (approach ? 1 : 0) }));
+const directionHeadings = ['vision', 'mission', 'strategic partnership'];
+const direction = isAbout ? directionHeadings.map(heading => indexedSections.find(({ text }) =>
+  text[0].trim().toLowerCase().replace(/^our\s+/, '') === heading,
+)).filter(section => section !== undefined) : [];
+const hasDirection = direction.length === directionHeadings.length;
+const details = hasDirection ? indexedSections.filter(section => !direction.includes(section)) : indexedSections;
+const servicePhoto = isServices && entryPhoto(key, entry, 'detail', projectImage('baalbek'), 'Workers on a sorting line at the Baalbek plant');
+const materials = isServices && entryPhoto('baalbek', content.baalbek, 'detail', projectImage('baalbek-materials'), 'Collected plastic bottles in a storage cage at the Baalbek plant');
+const aboutPhoto = isAbout && entryPhoto(key, entry, 'detail', '/assets/brand/gss-hero-1280.webp', 'GSS waste facility and collection fleet');
+const restoration = isSustainability && entryPhoto(key, entry, 'detail', projectImage('saida-works'), 'Excavation and rehabilitation works at the former Saida dumpsite');
+---
+<Site title={entry.title || 'New project'} description={entry.summary} image={photo?.src || undefined}>
+  {project ? <ProjectCaseStudy project={project} entry={entry} content={content} /> : <>
+    <section class:list={['page-intro', 'interior-hero', {
+      'has-photo': photo, 'sustainability-hero contour-field': isSustainability,
+    }]}>
+      <div class="page-copy" data-enter>
+        <h1 data-gss-text="title">{entry.title}</h1>
+        <p data-gss-text="summary">{entry.summary}</p>
+        {isServices && sections.length > 0 && <a class="button" href="#service-areas">Explore service areas</a>}
+        {isAbout && <a class="inline-link" href="/projects/">Explore our projects</a>}
+        {isSustainability && <a class="inline-link" href="#saida-restoration">See the Saida restoration</a>}
+      </div>
+      {photo && <div class="corner-frame interior-frame">
+        <img class="page-photo" {...photo} data-gss-image="main" fetchpriority="high" />
+      </div>}
+    </section>
+    {(isAbout || isServices) && <TerrainSeam placement="interior" />}
+
+    {approach && aboutPhoto && <section class="section interior-feature about-approach" aria-labelledby="about-approach">
+      <div class="interior-feature-copy">
+        <h2 id="about-approach" data-gss-text="section:0:0">{approach[0]}</h2>
+        {approach.slice(1).map((paragraph, part) => <p data-gss-text={`section:0:${part + 1}`}>{paragraph}</p>)}
+      </div>
+      <img class="interior-feature-photo" {...aboutPhoto} data-gss-image="detail" loading="lazy" decoding="async" />
+    </section>}
+
+    {hasDirection && <AboutDirection sections={direction} />}
+
+    {details.length > 0 && <section
+      class:list={['section', 'interior-editorial', { 'service-directory': isServices }]}
+      id={isServices ? 'service-areas' : undefined}
+      aria-label={isServices ? undefined : 'Details'}
+      aria-labelledby={isServices ? 'service-areas-title' : undefined}
+    >
+      {isServices && <div class="service-directory-header">
+        <h2 id="service-areas-title">Service areas</h2>
+        <nav class="service-index" aria-label="Jump to a service">
+          <ul>
+            {details.map(({ text: [heading] }, index) => <li>
+              <a href={`#service-${index + 1}`}>{heading}</a>
+            </li>)}
+          </ul>
+        </nav>
+      </div>}
+      <div class:list={['editorial', { 'service-directory-list': isServices }]}>
+        {details.map(({ text: [heading, ...paragraphs], sectionIndex }, index) => {
+          const Heading = isServices ? 'h3' : 'h2';
+          return <article id={isServices ? `service-${index + 1}` : undefined} tabindex={isServices ? '-1' : undefined}>
+            <Heading data-gss-text={`section:${sectionIndex}:0`}>{heading}</Heading>
+            <div>{paragraphs.map((paragraph, part) => <p data-gss-text={`section:${sectionIndex}:${part + 1}`}>{paragraph}</p>)}</div>
+          </article>;
+        })}
+      </div>
+      {servicePhoto && materials && <div class="service-directory-lead">
+        <div class="service-photo-pair">
+          <img width="564" height="446" {...servicePhoto} data-gss-image="detail" loading="lazy" decoding="async" />
+          <img width="395" height="360" {...materials} loading="lazy" decoding="async" />
+        </div>
+        <a class="inline-link" href={projectPath('baalbek')}>See the Baalbek sorting project</a>
+      </div>}
+    </section>}
+
+    {restoration && <section class="section interior-feature restoration-feature" id="saida-restoration" aria-labelledby="restoration-title">
+      <div class="interior-feature-copy">
+        <h2 id="restoration-title">{content.saida.title}</h2>
+        <p>{content.saida.summary}</p>
+        <a class="inline-link" href={projectPath('saida')}>Read the Saida case study</a>
+      </div>
+      <img class="interior-feature-photo" {...restoration} data-gss-image="detail" loading="lazy" decoding="async" />
+    </section>}
+  </>}
+</Site>
+
+<script>
+  document.querySelector('.service-index')?.addEventListener('click', event => {
+    if (!(event.target instanceof Element)) return;
+
+    const link = event.target.closest<HTMLAnchorElement>('a[href^="#service-"]');
+    if (!link || link.hash !== location.hash) return;
+
+    // The fragment stays the same when the visitor chooses the same service again.
+    const service = document.getElementById(link.hash.slice(1));
+    const highlight = service?.getAnimations().find(animation =>
+      animation instanceof CSSAnimation && animation.animationName === 'service-target-highlight',
+    );
+    if (highlight) {
+      highlight.currentTime = 0;
+      highlight.play();
+    }
+  });
+</script>

@@ -1,0 +1,136 @@
+---
+import Site from '../layouts/Site.astro';
+import HomeProjectFeature from '../components/HomeProjectFeature.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import ProjectMetric from '../components/ProjectMetric.astro';
+import TerrainSeam from '../components/TerrainSeam.astro';
+import '../styles/showcase.css';
+import { entryPhoto, getContent, getProjects, projects, projectImage, projectPath } from '../content/site';
+
+const content = await getContent();
+const home = content.home;
+const featured = projects[0];
+const featuredStory = content[featured.key];
+const hero = entryPhoto('home', home, 'main', '/assets/brand/gss-hero-1920.webp', 'GSS waste facility and collection fleet');
+const team = entryPhoto('home', home, 'detail', '/assets/projects/operations-team.webp', 'GSS operations team inside a waste treatment facility');
+const baalbek = entryPhoto('baalbek', content.baalbek, 'main', projectImage('baalbek'), 'Workers operating a sorting line at the Baalbek plant');
+const plastics = entryPhoto('baalbek', content.baalbek, 'detail', projectImage('baalbek-materials'), 'Collected plastic bottles in a storage cage at the Baalbek plant');
+const demoTitle = home.title === 'Built for the full lifecycle';
+const supportingProjects = projects.filter(({ key }) => key === 'amroussieh' || key === 'coral');
+const homeProjects = getProjects(content).filter(project => !project.managed || content[project.key].images?.main);
+const noteLabels: Record<string, string> = {
+  saida: 'Saida',
+  'al-ghadir': 'Al Ghadir Landfill',
+  'beirut-mount-lebanon': 'Beirut & Mount Lebanon',
+  amroussieh: 'Amroussieh',
+  coral: 'Coral Composting Plant',
+  baalbek: 'Baalbek',
+  'ghadir-composting': 'Ghadir Composting Plant',
+};
+const saidaNote = 'From a dumpsite to a public park';
+const capacityProjects = [
+  { project: projects[2], label: 'Beirut & Mount Lebanon' },
+  { project: projects[1], label: 'Al Ghadir Landfill' },
+];
+---
+<Site title={home.title} description={home.summary} image={home.images?.main ? hero.src : undefined}>
+  <div class="hero-opening">
+    <section class="hero">
+      <img
+        class="hero-photo"
+        data-gss-image="main"
+        srcset={home.images?.main ? undefined : "/assets/brand/gss-hero-1280.webp 1280w, /assets/brand/gss-hero-1920.webp 1920w, /assets/brand/gss-hero-2560.webp 2560w, /assets/brand/gss-hero-4k.webp 3840w"}
+        sizes="100vw"
+        width="1920"
+        height="1080"
+        {...hero}
+        fetchpriority="high"
+      />
+      <div class="shade"></div>
+      <div class="hero-copy" data-enter>
+        <h1 data-gss-text="title" data-gss-value={home.title}>{demoTitle ? <>Built for the<br />full lifecycle.</> : home.title}</h1>
+        <div class="accent"></div>
+        <p data-gss-text="summary">{home.summary}</p>
+        <a class="button" href="/contact/">Discuss a project</a>
+        <a class="project-note" href={projectPath(featured.key)} data-home-project-note>
+          <strong>{noteLabels[featured.key]}</strong>
+          <span>{saidaNote}</span>
+        </a>
+      </div>
+    </section>
+    <TerrainSeam />
+  </div>
+  <section class="section delivery" id="lifecycle">
+    <div class="delivery-copy">
+      <h2>Infrastructure,<br />carried through.</h2>
+      <p class="delivery-summary">{content.about.summary}</p>
+      <a class="inline-link" href="/about/">Get to know GSS</a>
+    </div>
+    <div class="delivery-visual">
+      <div class="corner-frame">
+        <div class="delivery-photo">
+          <img width="724" height="543" {...team} data-gss-image="detail" loading="lazy" decoding="async" />
+        </div>
+      </div>
+      <aside class="delivery-capacity" aria-label="Reported project capacities" data-project-pop>
+        {capacityProjects.map(({ project, label }) => <a href={projectPath(project.key)}>
+          <p class="capacity-project">{label}</p>
+          {project.metric && <ProjectMetric metric={project.metric} />}
+        </a>)}
+      </aside>
+    </div>
+    <ol class="delivery-stages">
+      <li><h3>Develop</h3><p>Assess the site, the waste streams and the infrastructure the project requires.</p></li>
+      <li><h3>Deliver</h3><p>Build the civil works and put treatment and environmental systems in place.</p></li>
+      <li><h3>Operate</h3><p>Manage facilities, people and equipment through daily operations and maintenance.</p></li>
+    </ol>
+  </section>
+  {home.sections.length > 0 && <section class="section editorial">
+    {home.sections.map(([heading, ...paragraphs], index) => <article>
+      <h2 data-gss-text={`section:${index}:0`}>{heading}</h2>
+      <div>{paragraphs.map((paragraph, part) => <p data-gss-text={`section:${index}:${part + 1}`}>{paragraph}</p>)}</div>
+    </article>)}
+  </section>}
+  <TerrainSeam placement="before-projects" />
+  <section class="section work-showcase">
+    <div class="showcase-heading">
+      <h2>{content.projects.title}</h2>
+      <a class="inline-link" href="/projects/">Explore the project portfolio</a>
+    </div>
+    <div data-home-project-feature><HomeProjectFeature project={featured} entry={featuredStory} /></div>
+    <div class="case-grid home-cases" data-home-project-cards>
+      {supportingProjects.map(project => <ProjectCard project={project} entry={content[project.key]} />)}
+    </div>
+    {homeProjects.map(project => <template
+      data-home-project={project.key}
+      data-note-title={noteLabels[project.key] ?? content[project.key].title}
+      data-note-detail={project.key === 'saida' ? saidaNote : project.type}
+      data-project-url={projectPath(project.key)}
+    >
+      <HomeProjectFeature project={project} entry={content[project.key]} />
+      <ProjectCard project={project} entry={content[project.key]} />
+    </template>)}
+    <script is:inline src="/scripts/home-projects.js"></script>
+  </section>
+  <TerrainSeam placement="after-projects" />
+  <section class="section service-feature">
+    <div class="service-photo-pair">
+      <img width="564" height="446" {...baalbek} loading="lazy" decoding="async" />
+      <img width="395" height="360" {...plastics} loading="lazy" decoding="async" />
+    </div>
+    <div>
+      <h2>{content.services.title}</h2>
+      <p class="delivery-summary">{content.services.summary}</p>
+      <ul class="service-links">
+        {content.services.sections.map(([heading], index) => <li><a href={`/services/#service-${index + 1}`}>{heading}</a></li>)}
+      </ul>
+    </div>
+  </section>
+  <section class="section impact-feature contour-field">
+    <h2>{content.sustainability.title}</h2>
+    <div>
+      <p class="delivery-summary">{content.sustainability.summary}</p>
+      <a class="inline-link" href="/sustainability/">Explore sustainability</a>
+    </div>
+  </section>
+</Site>

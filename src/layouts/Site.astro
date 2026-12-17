@@ -1,0 +1,184 @@
+---
+import '../styles/site.css';
+import '../styles/motion.css';
+import '../styles/website.css';
+import 'lenis/dist/lenis.css';
+import { email, pages } from '../content/site';
+import VisualCanvas from '../components/VisualCanvas.astro';
+
+const { title, description, image = '/assets/brand/gss-hero-4k.webp', closing = true } = Astro.props;
+const path = Astro.url.pathname;
+const isHome = path === '/';
+const logo = '/assets/brand/gss-logo-green-white.svg';
+const editorOrigin = Astro.site ? undefined : process.env.GSS_EDITOR_ORIGIN;
+const canonical = Astro.site && new URL(path, Astro.site);
+const socialImage = canonical ? new URL(image, Astro.site) : isHome ? process.env.GSS_PREVIEW_OG_IMAGE : undefined;
+const active = (target: string) => path === target || (target === '/projects/' && path.startsWith(target));
+---
+<!doctype html>
+<html lang="en" data-type="service">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | GSS</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#075b5e" />
+    <meta name="page-type" content="service" />
+    <meta name="site-kind" content="other" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={`${title} | GSS`} />
+    <meta property="og:description" content={description} />
+    {canonical ? <>
+      <link rel="canonical" href={canonical} />
+      <meta property="og:url" content={canonical} />
+    </> : <meta name="robots" content="noindex, nofollow" />}
+    {socialImage && <>
+      <meta property="og:image" content={socialImage} />
+      <meta property="og:image:alt" content="GSS waste facility and collection fleet" />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:image" content={socialImage} />
+    </>}
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/assets/brand/gss-mark-teal.svg" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/assets/brand/gss-mark-green.svg" media="(prefers-color-scheme: dark)" />
+    {isHome && <script is:inline src="/scripts/home-intro.js"></script>}
+  </head>
+  <body>
+    {isHome && <div class="home-intro" aria-hidden="true">
+      <img class="home-intro-mark" src={logo} alt="" width="271" height="125" />
+    </div>}
+    <header class:list={['site-header', isHome ? 'site-header-home' : 'site-header-interior']}>
+      <a class="skip" href="#main">Skip to content</a>
+      <a class="brand" href="/" aria-label="GSS home">
+        <img src={logo} alt="" width="271" height="125" />
+        <span>Green Services Soriko</span>
+      </a>
+      <nav class="desktop-nav" aria-label="Main navigation">
+        {pages.map(({ path, label }) => <a href={`/${path}/`} aria-current={active(`/${path}/`) ? (Astro.url.pathname === `/${path}/` ? 'page' : 'true') : undefined}>{label}</a>)}
+      </nav>
+      <details class="mobile-menu">
+        <summary aria-label="Menu">
+          <svg class="mobile-menu-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path class="mobile-menu-lines" d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round" />
+            <path class="mobile-menu-close" d="m6 6 12 12M18 6 6 18" stroke-linecap="round" />
+          </svg>
+        </summary>
+        <nav aria-label="Main navigation">
+          {pages.map(({ path, label }) => <a href={`/${path}/`} aria-current={active(`/${path}/`) ? (Astro.url.pathname === `/${path}/` ? 'page' : 'true') : undefined}>{label}</a>)}
+        </nav>
+      </details>
+    </header>
+    <main id="main" tabindex="-1"><slot /></main>
+    <footer>
+      {closing && <div class="closing">
+        <h2>Let’s discuss<br /> your next project.</h2>
+        <a class="button" href="/contact/">Discuss a project</a>
+      </div>}
+      <div class="footer-bottom">
+        <span>GSS · Green Services Soriko</span>
+        <a href={`mailto:${email}`}>{email}</a>
+        <span>© {new Date().getFullYear()} GSS</span>
+      </div>
+    </footer>
+    {editorOrigin && <VisualCanvas origin={editorOrigin} />}
+  </body>
+</html>
+
+<script>
+  import Lenis from 'lenis';
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const coarsePointer = window.matchMedia('(pointer: coarse)');
+  const navigationKeys = new Set([
+    'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ', 'Tab', 'Enter',
+  ]);
+  let scroll: Lenis | undefined;
+
+  function syncScrollPreference() {
+    if (reducedMotion.matches || coarsePointer.matches) {
+      scroll?.destroy();
+      scroll = undefined;
+      return;
+    }
+
+    scroll ??= new Lenis({ autoRaf: true, lerp: 0.1, syncTouch: false });
+  }
+
+  syncScrollPreference();
+  coarsePointer.addEventListener('change', syncScrollPreference);
+  window.addEventListener('pointerdown', () => scroll?.reset(), { passive: true });
+  window.addEventListener('keydown', event => {
+    if (navigationKeys.has(event.key)) scroll?.reset();
+  }, { capture: true });
+
+  const heroCurve = document.querySelector<HTMLElement>('.terrain-seam-hero .terrain-curve');
+  const workSeams = Array.from(document.querySelectorAll<HTMLElement>('.terrain-seam.work-seam'));
+  const workCurves = workSeams.map(seam => seam.querySelector<HTMLElement>('.terrain-curve'));
+  const seamPositions = new Map<HTMLElement, { top: number; height: number }>();
+  let terrainFrame = 0;
+
+  const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+  const smooth = (value: number) => value * value * (3 - 2 * value);
+
+  function measureSeams() {
+    workSeams.forEach(seam => {
+      const bounds = seam.getBoundingClientRect();
+      seamPositions.set(seam, { top: bounds.top + window.scrollY, height: seam.offsetHeight });
+    });
+  }
+
+  function updateTerrainMotion() {
+    terrainFrame = 0;
+    if (reducedMotion.matches) return;
+
+    const scrollY = window.scrollY;
+    const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
+
+    if (heroCurve) {
+      const progress = clamp(scrollY / Math.max(360, viewportHeight * 0.75));
+      heroCurve.style.transform = `scaleY(${1 - 0.82 * smooth(progress)})`;
+    }
+
+    workSeams.forEach((seam, index) => {
+      const curve = workCurves[index];
+      const position = seamPositions.get(seam);
+      if (!curve || !position) return;
+
+      const progress = clamp((viewportHeight + scrollY - position.top) / (viewportHeight + position.height));
+      const peakProgress = progress < 0.45 ? progress / 0.45 : (1 - progress) / 0.55;
+      const scale = 0.45 + 0.55 * smooth(clamp(peakProgress));
+      curve.style.transform = `scaleY(${scale})`;
+    });
+  }
+
+  function scheduleTerrainMotion() {
+    if (reducedMotion.matches || terrainFrame) return;
+    terrainFrame = window.requestAnimationFrame(updateTerrainMotion);
+  }
+
+  function syncTerrainMotion() {
+    if (reducedMotion.matches) {
+      if (terrainFrame) window.cancelAnimationFrame(terrainFrame);
+      terrainFrame = 0;
+      heroCurve?.style.removeProperty('transform');
+      workCurves.forEach(curve => curve?.style.removeProperty('transform'));
+      return;
+    }
+
+    measureSeams();
+    scheduleTerrainMotion();
+  }
+
+  measureSeams();
+  scheduleTerrainMotion();
+  window.addEventListener('scroll', scheduleTerrainMotion, { passive: true });
+  window.addEventListener('resize', syncTerrainMotion, { passive: true });
+  reducedMotion.addEventListener('change', () => {
+    syncScrollPreference();
+    syncTerrainMotion();
+  });
+
+  if ('ResizeObserver' in window) {
+    const layoutObserver = new ResizeObserver(syncTerrainMotion);
+    layoutObserver.observe(document.documentElement);
+  }
+</script>

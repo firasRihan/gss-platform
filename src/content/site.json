@@ -1,0 +1,112 @@
+{
+  "home": {
+    "title": "Built for the full lifecycle",
+    "summary": "Engineering, construction, technology and operations for waste infrastructure.",
+    "sections": []
+  },
+  "about": {
+    "title": "About GSS",
+    "summary": "Green Services SORIKO develops, builds, operates and rehabilitates waste treatment and disposal infrastructure for public and private sector clients.",
+    "sections": [
+      ["Our approach", "GSS brings more than 30 years of experience across engineering, construction, technology integration and operations. We plan each project as a complete system, considering site conditions, equipment, environmental safeguards and long-term performance together."],
+      ["Vision", "To become a trusted international partner in integrated waste management, environmental infrastructure and general contracting."],
+      ["Mission", "To deliver reliable waste management and infrastructure through technical expertise, disciplined execution, environmental responsibility and safe operations."],
+      ["Strategic partnership", "Our partnership with SORIKO Ltd brings together complementary technical expertise, operational experience and project delivery capabilities."]
+    ]
+  },
+  "services": {
+    "title": "Services across the waste lifecycle",
+    "summary": "GSS coordinates the work from collection and transport through treatment, recovery and final disposal.",
+    "sections": [
+      ["Landfills and rehabilitation", "Develop, rehabilitate, close and maintain sanitary landfills. Work covers containment, leachate treatment, landfill gas management, drainage and final capping."],
+      ["Sorting and composting", "Build, equip and operate mechanical sorting and composting plants, including material separation equipment and civil, mechanical and electrical infrastructure."],
+      ["Environmental protection", "Manage leachate, wastewater and emissions, monitor environmental performance and address issues such as dust and odour."],
+      ["Collection and logistics", "Coordinate collection, street sweeping, transfer and transportation through route planning, fleet deployment and equipment maintenance."],
+      ["Resource recovery", "Plan recycling and material recovery systems and treat organic waste to support reuse and reduce reliance on disposal."],
+      ["Civil engineering", "Deliver site preparation, earthworks, reinforced concrete, access roads, drainage, utilities and supporting facilities."],
+      ["Operations and maintenance", "Coordinate facility teams, maintain equipment, monitor operational performance and manage quality control."]
+    ]
+  },
+  "projects": {
+    "title": "Infrastructure in action",
+    "summary": "Selected work across landfill development, rehabilitation, sorting, composting and multi-site operations in Lebanon.",
+    "sections": []
+  },
+  "sustainability": {
+    "title": "Sustainability in practice",
+    "summary": "Environmental safeguards, community outcomes and responsible operations shape how GSS plans and delivers infrastructure.",
+    "sections": [
+      ["Environmental responsibility", "Our approach includes pollution prevention, environmental monitoring, emission controls and efficient use of resources, in line with ISO 14001 principles."],
+      ["People and communities", "We promote safe working conditions, workforce training, fair labour practices and engagement with surrounding communities."],
+      ["Governance", "We support transparency, regulatory compliance, risk management and clear responsibilities through our quality controls and operating practices."]
+    ]
+  },
+  "contact": {
+    "title": "Contact GSS",
+    "summary": "Tell us about your site, its waste streams and the delivery or operating support you need.",
+    "sections": []
+  },
+  "saida": {
+    "title": "Saida Dumpsite Rehabilitation",
+    "summary": "Rehabilitation returned a former municipal dumpsite in Saida to public use as a park.",
+    "sections": [
+      ["A former municipal dumpsite", "Years of municipal dumping had degraded the site and limited how the community could use it. The project had to restore the land and prepare it for a new public use."],
+      ["Rehabilitation and restoration", "The team carried out earthworks and environmental restoration to reclaim the site. The project photographs document the excavation and restoration before the park took shape."],
+      ["A public park on the reclaimed land", "Rehabilitation was completed in 2015. The former dumpsite was converted into a public park with landscaped grounds and walking paths, giving the reclaimed land a new use for recreation."]
+    ]
+  },
+  "al-ghadir": {
+    "title": "Al Ghadir Landfill, Phases I and II",
+    "summary": "An engineered sanitary landfill with leachate treatment and gas management in Ghadir.",
+    "sections": [
+      ["Disposal capacity and environmental safeguards", "The two phases were built to receive large volumes of municipal solid waste. The design had to address risks to soil and groundwater from leachate, the liquid that drains through waste, as well as landfill gas emissions."],
+      ["Engineered containment and leachate treatment", "Construction and operation included multilayer liners for containment and a system to collect and treat leachate. The lining and treatment systems support controlled disposal and help protect soil and groundwater."],
+      ["Gas management across both phases", "Methane flaring infrastructure manages landfill gas as part of the disposal operation. Across both phases, the landfill covers 360,000 m². The profile reports separate capacities for waste handling and leachate treatment."]
+    ]
+  },
+  "beirut-mount-lebanon": {
+    "title": "Municipal Waste Treatment in Beirut and Mount Lebanon",
+    "summary": "Mechanical sorting, composting and sanitary landfilling across multiple sites.",
+    "sections": [
+      ["One system across multiple facilities", "Beirut and Mount Lebanon needed coordinated collection, transport, treatment and disposal for large volumes of municipal solid waste. The work covered several operating sites and required day-to-day coordination of vehicles, equipment and crews."],
+      ["Mechanical sorting, composting and disposal", "The treatment system combined mechanical sorting, organic waste composting and sanitary landfilling. The portfolio identifies Karantina and Amroussieh within the sorting scope. The reported 4,000 tonnes per day applies to the integrated treatment system."],
+      ["Collection, fleet and workforce operations", "The project coordinated collection and transport logistics, street sweeping, and fleet dispatch and maintenance. Site management also covered workforce deployment and supervision, and the facilities supporting daily operations."]
+    ]
+  },
+  "amroussieh": {
+    "title": "Amroussieh Sorting Plant",
+    "summary": "Construction and operation of a three-line mechanical sorting facility.",
+    "sections": [
+      ["Additional sorting capacity for the regional network", "The project expanded the municipal waste treatment infrastructure serving Beirut and Mount Lebanon. It called for a plant that could receive and mechanically sort substantial daily volumes within the existing network."],
+      ["Three dedicated processing lines", "The scope included building and operating the plant and installing and integrating its mechanical sorting equipment. Three dedicated lines provided a new stage of processing inside the broader municipal system."],
+      ["Design capacity for municipal solid waste", "The plant was designed to process up to 1,200 tonnes of municipal solid waste per day. That figure applies to the Amroussieh plant."]
+    ]
+  },
+  "coral": {
+    "title": "Coral Composting Plant",
+    "summary": "Mechanical and electrical systems and automated composting technology for organic municipal waste in Beirut.",
+    "sections": [
+      ["Treating organic municipal waste", "Coral was designed to process large volumes of organic municipal waste in Beirut. The facility gives organic material a treatment route that produces compost and supports diversion from landfill."],
+      ["Mechanical and electrical systems and technology", "The project scope was limited to mechanical, electrical and plumbing systems and composting technology. Integrating the equipment and electrical systems made it possible to control and automate the composting process."],
+      ["Automated treatment in 38 tunnels", "The facility uses 38 specialised composting tunnels for controlled treatment. It was designed to process up to 750 tonnes of organic waste per day."]
+    ]
+  },
+  "baalbek": {
+    "title": "Baalbek Waste Sorting Plant",
+    "summary": "Operations and maintenance for the municipality’s existing sorting facility.",
+    "sections": [
+      ["Keeping an existing plant in service", "Baalbek already had a municipal sorting facility. The work focused on keeping the plant operational so the municipality could continue using its existing waste treatment infrastructure."],
+      ["Daily sorting and workforce coordination", "Operations covered daily waste sorting and processing, alongside facility management and coordination of the plant workforce. Those responsibilities kept site management and processing activity within the same operating scope."],
+      ["Equipment upkeep", "Maintenance supported the continued operation of the plant’s equipment and systems. The project paired equipment upkeep with daily operating services to support consistent use of the facility."]
+    ]
+  },
+  "ghadir-composting": {
+    "title": "Ghadir Composting Plant",
+    "summary": "A composting facility integrating civil works, mechanical and electrical systems, and automated treatment.",
+    "sections": [
+      ["Composting capacity in Ghadir", "The plant was developed to provide controlled treatment for large volumes of organic waste. The project covered construction and operation of the composting facility."],
+      ["Civil works, plant systems and automation", "The project combined the civil infrastructure with the facility’s mechanical and electrical systems. Automated composting technology brings those systems together to control treatment in the tunnels."],
+      ["Twenty-eight treatment tunnels", "The facility incorporates 28 specialised composting tunnels and was designed for up to 750 tonnes of organic waste per day. This case covers the composting facility in Ghadir."]
+    ]
+  }
+}

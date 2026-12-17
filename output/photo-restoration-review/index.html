@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GSS photo restoration review</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f1f5ee; color: #20352d; font: 1rem/1.6 system-ui, sans-serif; }
+  main { max-width: 90rem; margin: auto; padding: clamp(1.25rem, 5vw, 4.5rem); }
+  h1, h2 { color: #075b5e; line-height: 1.15; }
+  h1 { font-size: clamp(2.2rem, 5vw, 4rem); margin: 0 0 1rem; }
+  h2 { margin: 0 0 .45rem; }
+  p { margin: 0 0 1rem; max-width: 76ch; }
+  article { padding: 2rem 0; border-top: 1px solid #9db6a8; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  figure { margin: 0; }
+  figcaption { padding: .5rem 0; font-weight: 650; }
+  img { display: block; width: 100%; height: auto; }
+  a { color: #075b5e; }
+  a:focus-visible { outline: 2px solid #075b5e; outline-offset: 3px; }
+  @media (max-width: 620px) { .pair { grid-template-columns: 1fr; } }
+</style>
+<main>
+  <h1>Project photo restoration review</h1>
+  <p>Six ImageGen trials based on GSS’s project photos. Compare each source photo with the reconstruction selected for the website.</p>
+
+  <article>
+    <h2>Al Ghadir Landfill</h2>
+    <p>The AI inferred the skyline, machinery details and seams in the landfill liner.</p>
+    <div class="pair">
+      <figure><figcaption>Source photo</figcaption><img src="../../public/assets/projects/al-ghadir.webp" alt="Source photograph of the landfill liner and distant equipment" width="1800" height="1195"></figure>
+      <figure><figcaption>AI reconstruction · <a href="al-ghadir-ai-preview.webp">Open full image</a></figcaption><img src="al-ghadir-ai-preview.webp" alt="AI reconstruction of the landfill liner scene" width="1538" height="1022"></figure>
+    </div>
+  </article>
+  <article>
+    <h2>Ghadir Composting Plant</h2>
+    <p>The AI inferred equipment controls, lettering and concrete details.</p>
+    <div class="pair">
+      <figure><figcaption>Source photo</figcaption><img src="../../public/assets/projects/ghadir-composting.webp" alt="Source photograph of civil works and construction vehicles" width="1800" height="1254" loading="lazy"></figure>
+      <figure><figcaption>AI reconstruction · <a href="ghadir-composting-ai-preview.webp">Open full image</a></figcaption><img src="ghadir-composting-ai-preview.webp" alt="AI reconstruction of the civil works and construction vehicles" width="1502" height="1047" loading="lazy"></figure>
+    </div>
+  </article>
+  <article>
+    <h2>Al Ghadir treatment basins</h2>
+    <p>The AI reconstructed the surface foam and details of the walkway and rails.</p>
+    <div class="pair">
+      <figure><figcaption>Source photo</figcaption><img src="../../public/assets/projects/al-ghadir-basins.webp" alt="Source photograph of the Al Ghadir treatment basins" width="1400" height="939" loading="lazy"></figure>
+      <figure><figcaption>AI reconstruction · <a href="al-ghadir-basins-ai-preview.webp">Open full image</a></figcaption><img src="al-ghadir-basins-ai-preview.webp" alt="AI reconstruction of the treatment basins and walkway" width="1531" height="1027" loading="lazy"></figure>
+    </div>
+  </article>
+  <article>
+    <h2>Ghadir plant framing</h2>
+    <p>The AI inferred joints in the scaffolding and the arrangement of boards on the ground.</p>
+    <div class="pair">
+      <figure><figcaption>Source photo</figcaption><img src="../../public/assets/projects/ghadir-composting-structure.webp" alt="Source photograph of the scaffolding and roof framing at Ghadir" width="1400" height="947" loading="lazy"></figure>
+      <figure><figcaption>AI reconstruction · <a href="ghadir-composting-structure-ai-preview.webp">Open full image</a></figcaption><img src="ghadir-composting-structure-ai-preview.webp" alt="AI reconstruction of the scaffolding and roof framing" width="1525" height="1031" loading="lazy"></figure>
+    </div>
+  </article>
+  <article>
+    <h2>Beirut and Mount Lebanon sorting hall</h2>
+    <p>The AI changed clothing markings and inferred details of the workers and equipment.</p>
+    <div class="pair">
+      <figure><figcaption>Source photo</figcaption><img src="../../public/assets/projects/beirut-mount-lebanon.webp" alt="Source photograph of workers at municipal waste sorting lines" width="1800" height="999" loading="lazy"></figure>
+      <figure><figcaption>AI reconstruction · <a href="beirut-mount-lebanon-ai-preview.webp">Open full image</a></figcaption><img src="beirut-mount-lebanon-ai-preview.webp" alt="AI reconstruction of the sorting hall and its workers" width="1684" height="934" loading="lazy"></figure>
+    </div>
+  </article>
+  <article>
+    <h2>Saida public park</h2>
+    <p>The AI inferred details of planting, vehicles and structures around the park.</p>
+    <div class="pair">
+      <figure><figcaption>Source photo</figcaption><img src="../../public/assets/projects/saida.webp" alt="Source aerial view of the restored Saida public park" width="1800" height="830" loading="lazy"></figure>
+      <figure><figcaption>AI reconstruction · <a href="saida-ai-preview.webp">Open full image</a></figcaption><img src="saida-ai-preview.webp" alt="AI reconstruction of the restored Saida public park" width="1847" height="851" loading="lazy"></figure>
+    </div>
+  </article>
+  <details>
+    <summary>Generation prompts</summary>
+    <p>Built-in ImageGen, using the matching photograph as an edit target for each image.</p>
+    <p>Edit the single supplied photograph as a conservative archival photo restoration test. The reference is the exact target, not visual inspiration. Output one high-resolution landscape image with the exact original framing, camera geometry, perspective, placement, count and shapes of all visible elements, color balance and natural ambient light. Reduce compression artifacts and improve faithful edge definition only. Restore only information already supported by the photograph. Keep inherently unresolved distant details soft instead of guessing them. Do not add, remove, move, replace, crop, outpaint, stylize, relight or relabel anything. No new writing, markings, objects or people. Retain the natural contemporary documentary-photo look.</p>
+    <ul>
+      <li>Landfill. Preserve the original dark and light landfill liner boundaries, folds and seams, the pale graded embankment, the existing workers and machinery at the horizon, the hazy skyline and the foreground piles. Do not draw new seams or place any new equipment.</li>
+      <li>Composting plant. Preserve the original cropped yellow grader in the foreground, the central red compactor and distant yellow vehicle, the existing workers, every concrete wall and opening, roof framing, exposed rebar and sky. Do not complete the construction, change any machine, or invent details on the buildings.</li>
+    </ul>
+    <p>Restore the single supplied photograph as a conservative, high-resolution archival photo restoration. Treat the input as the exact edit target. Reduce compression artifacts and clarify edges only. Preserve original aspect ratio, full framing, camera angle, placement, count and shape of every visible element and the existing color and illumination. Soft or tiny details must stay unresolved wherever the photograph cannot support specificity. No new elements, markings, construction, writing, landscaping, people, or cleanup of real objects. No cropping, outpainting or restyling.</p>
+    <ul>
+      <li>Treatment basins. Preserve the four basin areas and their existing dividing walls, the crossing walkway and rails, and the real fluid colors and patches of foam. Do not invent pipework or texture.</li>
+      <li>Plant framing. Preserve the exposed structural grid, every visible beam, scaffolding and rebar line, the wall geometry, blue sky and shade, and all the ground material and boards.</li>
+      <li>Sorting hall. Preserve the sorting hall structure, lights, both openings, bins, platforms and their placement, and each worker exactly where shown. Do not infer faces or change the safety clothing or machinery.</li>
+      <li>Saida park. Preserve the shape of the reclaimed land, pathways, all structures, gardens, shoreline and the amphitheatre cropped at lower right. Do not add boats, plants, people or buildings.</li>
+    </ul>
+  </details>
+</main>
+</html>

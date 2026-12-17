@@ -1,0 +1,81 @@
+---
+import type { ProjectFigure } from '../content/site';
+
+interface Props {
+  metric: ProjectFigure;
+}
+
+const { metric } = Astro.props;
+const digits = 'value' in metric ? Math.min(2, metric.value.toString().split('.')[1]?.length ?? 0) : 0;
+const display = 'value' in metric
+  ? new Intl.NumberFormat('en', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(metric.value)
+  : metric.label;
+---
+<div class="case-metric">
+  {'value' in metric
+    ? <strong>
+        <span class="sr-only">{display} {metric.unit}</span>
+        <span class="metric-readout" aria-hidden="true">
+          <span class="metric-digits">
+            <span class="metric-width">{display}</span>
+            <span data-project-count={metric.animate !== false ? metric.value : undefined}
+              data-project-precision={metric.animate !== false ? digits : undefined}>{display}</span>
+          </span>
+          {metric.unit && <span class="metric-unit">{metric.unit}</span>}
+        </span>
+      </strong>
+    : <strong>{display}</strong>}
+  {metric.qualifier && <span>{metric.qualifier}</span>}
+</div>
+
+<style>
+  .metric-readout {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: .25em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .metric-digits { display: inline-grid; }
+  .metric-digits > span { grid-area: 1 / 1; }
+  .metric-width { visibility: hidden; }
+  .metric-unit { font-size: .55em; font-weight: 650; }
+</style>
+
+<script>
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function countUp(target: HTMLElement, value: number) {
+    const digits = Number(target.dataset.projectPrecision ?? 0);
+    const formatter = new Intl.NumberFormat('en', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    let start: number | undefined;
+    function frame(now: number) {
+      start ??= now;
+      const progress = motion.matches ? 1 : Math.min((now - start) / 1250, 1);
+      const eased = progress * progress * (3 - 2 * progress);
+      target.textContent = formatter.format(eased * value);
+      if (progress < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  if (!motion.matches && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      for (const { target, intersectionRatio } of entries) {
+        const node = target as HTMLElement;
+        const isPanel = node.hasAttribute('data-project-pop');
+        if (intersectionRatio < (isPanel ? .05 : .45)) continue;
+
+        observer.unobserve(node);
+        if (motion.matches) continue;
+        if (isPanel) {
+          if (!node.matches(':focus-within')) node.classList.add('project-pop-active');
+        } else {
+          countUp(node, Number(node.dataset.projectCount));
+        }
+      }
+    }, { threshold: [.05, .45] });
+
+    document.querySelectorAll('[data-project-pop], [data-project-count]').forEach(node => observer.observe(node));
+  }
+</script>
