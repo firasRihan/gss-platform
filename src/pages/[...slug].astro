@@ -9,7 +9,7 @@ import { entryPhoto, getContent, getProjects, pages, projectImage, projectPath, 
 
 export async function getStaticPaths() {
   return [
-    ...pages.filter(({ key }) => key !== 'projects' && key !== 'contact').map(({ path }) => ({ params: { slug: path } })),
+    ...pages.filter(({ key }) => key !== 'projects' && key !== 'contact' && key !== 'careers').map(({ path }) => ({ params: { slug: path } })),
     ...getProjects(await getContent()).map(({ key }) => ({ params: { slug: `projects/${key}` } })),
     ...(process.env.GSS_EDITOR_ORIGIN ? [{ params: { slug: 'projects/_new' } }] : []),
   ];

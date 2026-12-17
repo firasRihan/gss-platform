@@ -66,6 +66,53 @@ document.addEventListener('DOMContentLoaded', () => {
 	const publish = document.querySelector('#gss-publish-project');
 	const category = document.querySelector('#gss-category');
 	const projectFields = document.querySelector('.gss-project-fields');
+	const manageJobs = document.querySelector('#gss-manage-jobs');
+	const jobsDialog = document.querySelector('#gss-jobs');
+	const jobList = jobsDialog.querySelector('#gss-job-list');
+	const addJob = jobsDialog.querySelector('#gss-add-job');
+
+	function appendJob(job) {
+		const row = jobsDialog.querySelector('template').content.firstElementChild.cloneNode(true);
+		row.dataset.id = job.id;
+		for (const input of row.querySelectorAll('[name]')) {
+			if (input.name === 'open') input.checked = job.open;
+			else input.value = job[input.name];
+		}
+		row.querySelector('button').addEventListener('click', () => {
+			row.remove();
+			addJob.disabled = false;
+			addJob.focus();
+		});
+		jobList.append(row);
+		addJob.disabled = jobList.childElementCount >= 50;
+		return row;
+	}
+
+	manageJobs?.addEventListener('click', () => {
+		jobList.replaceChildren();
+		addJob.disabled = false;
+		draft.jobs.forEach(appendJob);
+		jobsDialog.showModal();
+	});
+	addJob.addEventListener('click', () => {
+		appendJob({ id: crypto.randomUUID(), title: '', location: '', description: '', open: false }).querySelector('input').focus();
+	});
+	jobsDialog.querySelector('#gss-cancel-jobs').addEventListener('click', () => jobsDialog.close());
+	jobsDialog.querySelector('form').addEventListener('submit', event => {
+		event.preventDefault();
+		draft.jobs = Array.from(jobList.children, row => ({
+			id: row.dataset.id,
+			title: row.elements.title.value.trim(),
+			location: row.elements.location.value.trim(),
+			description: row.elements.description.value.trim(),
+			open: row.elements.open.checked,
+		}));
+		jobsDialog.close();
+		send();
+		controls();
+		report('Preview updated. Save changes to store your job listings.');
+	});
+
 	let createToken;
 	let saved, draft, option, pending;
 	let connected = false;
@@ -83,6 +130,10 @@ document.addEventListener('DOMContentLoaded', () => {
 		selector.disabled = !!pending;
 		addSection.hidden = !draft || option?.dataset.project !== '1';
 		addSection.disabled = !connected || !!pending || (draft?.sections.length ?? 0) >= 40;
+		if (manageJobs) {
+			manageJobs.hidden = !Array.isArray(draft?.jobs);
+			manageJobs.disabled = !connected || !!pending;
+		}
 		projectFields.hidden = !draft?.project;
 		category.disabled = !!pending;
 		if (publish) {

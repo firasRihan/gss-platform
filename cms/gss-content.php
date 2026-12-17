@@ -114,6 +114,13 @@ function gss_content_entry( WP_Post $post, bool $strict = true ) {
 		'sections' => $sections,
 		'images'   => (object) $images,
 	);
+	if ( 'gss_page' === $post->post_type && 'careers' === $post->post_name ) {
+		$jobs = get_post_meta( $post->ID, '_gss_jobs', true );
+		$entry['jobs'] = is_array( $jobs ) ? $jobs : array();
+		if ( $strict ) {
+			$entry['jobs'] = array_values( array_filter( $entry['jobs'], static fn( $job ) => true === $job['open'] ) );
+		}
+	}
 	if ( 'gss_page' === $post->post_type && 'contact' === $post->post_name ) {
 		$social = get_post_meta( $post->ID, '_gss_social', true );
 		$entry['social'] = (object) ( is_array( $social ) ? $social : array() );

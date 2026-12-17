@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 function gss_visual_paths() {
 	return array(
 		'home' => '/', 'about' => '/about/', 'services' => '/services/',
-		'projects' => '/projects/', 'sustainability' => '/esg/', 'contact' => '/contact/',
+		'projects' => '/projects/', 'sustainability' => '/esg/', 'careers' => '/careers/', 'contact' => '/contact/',
 		'saida' => '/projects/saida/', 'al-ghadir' => '/projects/al-ghadir/',
 		'beirut-mount-lebanon' => '/projects/beirut-mount-lebanon/',
 		'amroussieh' => '/projects/amroussieh/', 'coral' => '/projects/coral/',
@@ -17,7 +17,7 @@ function gss_visual_paths() {
 function gss_visual_page_labels() {
 	return array(
 		'home' => 'Home', 'about' => 'About Us', 'services' => 'Services',
-		'projects' => 'Projects', 'sustainability' => 'ESG', 'contact' => 'Contact Us',
+		'projects' => 'Projects', 'sustainability' => 'ESG', 'careers' => 'Careers', 'contact' => 'Contact Us',
 	);
 }
 
@@ -88,11 +88,35 @@ function gss_visual_entry( WP_Post $post ) {
 	}
 	$entry['version'] = hash( 'sha256', serialize( array(
 		$post->post_title, $post->post_excerpt, $post->post_content, $entry['images'],
-		$entry['social'] ?? null, $entry['project'] ?? null, $entry['figures'] ?? null, $entry['supportingCaption'] ?? null, $post->post_status,
+		$entry['jobs'] ?? null, $entry['social'] ?? null, $entry['project'] ?? null, $entry['figures'] ?? null, $entry['supportingCaption'] ?? null, $post->post_status,
 		get_post_meta( $post->ID, '_gss_image_main', true ), get_post_meta( $post->ID, '_gss_image_detail', true ),
 	) ) );
 	$entry['status'] = $post->post_status;
 	return $entry;
+}
+
+function gss_visual_jobs( $raw ) {
+	if ( ! is_array( $raw ) || count( $raw ) > 50 ) {
+		return new WP_Error( 'gss_job_limit', 'Keep up to 50 job listings.', array( 'status' => 422 ) );
+	}
+	$jobs = array();
+	foreach ( $raw as $item ) {
+		$id = $item['id'] ?? null;
+		if ( ! is_string( $id ) || ! wp_is_uuid( $id, 4 ) || isset( $jobs[ $id ] ) || ! is_bool( $item['open'] ?? null ) ) {
+			return new WP_Error( 'gss_job', 'Invalid or duplicate job.', array( 'status' => 422 ) );
+		}
+		$job = array( 'id' => $id );
+		foreach ( array( 'title' => 120, 'location' => 120, 'description' => 5000 ) as $key => $limit ) {
+			$value = is_string( $item[ $key ] ?? null ) ? $item[ $key ] : '';
+			$job[ $key ] = 'description' === $key ? sanitize_textarea_field( $value ) : sanitize_text_field( $value );
+			if ( ! preg_match( '/^.{1,' . $limit . '}$/usD', $job[ $key ] ) ) {
+				return new WP_Error( 'gss_job_text', "Enter a job $key up to $limit characters.", array( 'status' => 422 ) );
+			}
+		}
+		$job['open'] = $item['open'];
+		$jobs[ $id ] = $job;
+	}
+	return array_values( $jobs );
 }
 
 function gss_visual_save( WP_REST_Request $request ) {
@@ -118,6 +142,18 @@ function gss_visual_save( WP_REST_Request $request ) {
 		return $project;
 	}
 	$project_meta = array();
+	if ( isset( $current['jobs'] ) && array_key_exists( 'jobs', $data ) ) {
+		$jobs = gss_visual_jobs( $data['jobs'] );
+		if ( is_wp_error( $jobs ) ) {
+			return $jobs;
+		}
+		if ( $jobs !== $current['jobs'] ) {
+			if ( ! current_user_can( get_post_type_object( 'gss_page' )->cap->publish_posts ) ) {
+				return new WP_Error( 'gss_job_permission', 'Publishing permission is required to change jobs.', array( 'status' => 403 ) );
+			}
+			$project_meta['_gss_jobs'] = $jobs;
+		}
+	}
 	if ( isset( $current['social'] ) && array_key_exists( 'social', $data ) ) {
 		if ( ! is_array( $data['social'] ) ) {
 			return new WP_Error( 'gss_social', 'Invalid social profiles.', array( 'status' => 422 ) );
@@ -450,6 +486,9 @@ function gss_visual_admin() {
 				<?php endforeach; ?>
 			</select>
 			<div class="gss-editor-actions">
+				<?php if ( current_user_can( get_post_type_object( 'gss_page' )->cap->publish_posts ) ) : ?>
+					<button type="button" class="button" id="gss-manage-jobs" hidden>Manage jobs</button>
+				<?php endif; ?>
 				<button type="button" class="button" id="gss-add-section" hidden>Add section</button>
 				<button type="button" class="button" id="gss-discard" disabled>Discard</button>
 				<button type="button" class="button button-primary" id="gss-save" disabled>Save changes</button>
@@ -467,6 +506,27 @@ function gss_visual_admin() {
 				</select>
 			</div>
 		</div>
+		<dialog id="gss-jobs" aria-labelledby="gss-jobs-title">
+			<form>
+				<h2 id="gss-jobs-title">Manage jobs</h2>
+				<p>Open jobs appear after you save changes and rebuild the website. Closing a job stops new applications as soon as you save.</p>
+				<div id="gss-job-list"></div>
+				<template>
+					<fieldset>
+						<label>Job title<input name="title" required maxlength="120"></label>
+						<label>Location<input name="location" required maxlength="120"></label>
+						<label>Description and requirements<textarea name="description" rows="5" required maxlength="5000"></textarea></label>
+						<label><input type="checkbox" name="open"> Open for applications</label>
+						<button class="button-link-delete" type="button">Remove job</button>
+					</fieldset>
+				</template>
+				<div class="gss-job-actions">
+					<button type="button" class="button" id="gss-add-job">Add job</button>
+					<button type="button" class="button" id="gss-cancel-jobs">Cancel</button>
+					<button class="button button-primary">Update preview</button>
+				</div>
+			</form>
+		</dialog>
 		<p id="gss-editor-status" role="status">Choose a page or project and use the pencils on the preview to edit it.</p>
 		<iframe id="gss-canvas" title="Editable GSS website preview" hidden sandbox="allow-scripts allow-same-origin"></iframe>
 	</div>

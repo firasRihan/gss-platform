@@ -1,0 +1,195 @@
+---
+import Site from '../layouts/Site.astro';
+import { entryPhoto, getContent } from '../content/site';
+import '../styles/showcase.css';
+import '../styles/interiors.css';
+import '../styles/contact.css';
+
+const { careers } = await getContent();
+const jobs = careers.jobs?.filter(job => job.open) ?? [];
+const accepting = process.env.GSS_ACCEPT_APPLICATIONS === '1';
+const photo = entryPhoto('careers', careers, 'main', '/assets/projects/operations-team.webp', 'GSS operations team inside a waste treatment facility');
+const preview = !Astro.site && !(import.meta.env.DEV && process.env.GSS_LOCAL_CONTACT_KEY && !process.env.GSS_EDITOR_ORIGIN);
+---
+<Site title={careers.title} description={careers.summary} image={photo.src}>
+  <section class="page-intro interior-hero has-photo">
+    <div class="page-copy">
+      <h1 data-gss-text="title">{careers.title}</h1>
+      <p data-gss-text="summary">{careers.summary}</p>
+      <a class="inline-link" href={jobs.length || !accepting ? '#openings' : '#apply'}>{!accepting ? 'View positions' : jobs.length ? 'View openings and apply' : 'Send your CV'}</a>
+    </div>
+    <div class="corner-frame interior-frame">
+      <img class="page-photo" {...photo} data-gss-image="main" fetchpriority="high" />
+    </div>
+  </section>
+
+  <section class="section recruitment" id="openings" aria-labelledby="openings-title">
+    <div class="vacancies">
+      <h2 id="openings-title">Open positions</h2>
+      <p id="no-openings" hidden={jobs.length > 0}>There are no open positions right now.{accepting && ' Send a general application so we can consider you for future roles.'}</p>
+      <div id="positions">
+        {jobs.map(job => <details>
+          <summary><strong>{job.title}</strong><span>{job.location}</span></summary>
+          <p>{job.description}</p>
+          {accepting && <a class="inline-link" data-job={job.id} href="#apply">Apply for this role</a>}
+        </details>)}
+      </div>
+    </div>
+    {!accepting ? <div class="vacancies"><h2>Applications</h2><p>We’re currently not accepting CVs. Check back here for updates.</p></div> :
+    <form id="apply" class="contact-form" action="/api/applications/" method="post" enctype="multipart/form-data"
+      aria-labelledby="apply-title" data-preview={preview ? 'true' : undefined}>
+      <h2 id="apply-title">Send your CV</h2>
+      <div class="contact-fields">
+        <label>Position
+          <select name="position" required>
+            <option value="general">General application</option>
+            {jobs.map(job => <option value={job.id}>{job.title} · {job.location}</option>)}
+          </select>
+        </label>
+        <label>Full name<input name="name" autocomplete="name" required maxlength="120" pattern=".*\S.*" /></label>
+        <label>Email address<input name="email" type="email" autocomplete="email" required maxlength="254" /></label>
+        <label>CV <span id="cv-hint">PDF only, up to 2 MB</span>
+          <input name="cv" type="file" accept=".pdf,application/pdf" required aria-describedby="cv-hint" />
+        </label>
+      </div>
+      <input type="text" name="website" hidden tabindex="-1" autocomplete="off" />
+      <p class="form-privacy">GSS will use your CV and contact details to assess your application and contact you about relevant roles.</p>
+      {preview && <p class="form-preview">Preview only. Applications can be sent on the connected site.</p>}
+      <button class="button" type="submit" disabled>Send application</button>
+      <noscript>Please enable JavaScript to send your application.</noscript>
+      <p class="form-status" role="status"></p>
+    </form>}
+  </section>
+</Site>
+
+<style>
+  .recruitment {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(40px, 6vw, 96px);
+    padding-block: clamp(48px, 6vw, 96px);
+    background: #dce9df;
+  }
+  .vacancies h2 { margin-bottom: 28px; }
+  .vacancies p { font-size: clamp(17px, 1.5vw, 21px); line-height: 1.6; white-space: pre-line; }
+  #positions :global(details) { border-top: 1px solid #87a697; }
+  #positions :global(summary) {
+    position: relative;
+    padding: 24px 48px 24px 0;
+    list-style: none;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  #positions :global(summary::-webkit-details-marker) { display: none; }
+  #positions :global(summary::after) { content: '+'; position: absolute; top: 18px; right: 6px; font-size: 32px; }
+  #positions :global(details[open] summary::after) { content: '−'; }
+  #positions :global(strong) { display: block; font-size: clamp(22px, 2vw, 32px); color: var(--gss-teal); margin-bottom: 4px; }
+  #positions :global(a) { margin: 20px 0 28px; }
+  #positions :global(p) { white-space: pre-line; line-height: 1.6; }
+  #apply { scroll-margin-top: 24px; }
+  #apply .contact-fields { grid-template-columns: minmax(0, 1fr); }
+  #apply label { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  select { width: 100%; min-width: 0; padding: 12px; font: inherit; font-weight: 400; background: white; color: inherit; border: 1px solid #789486; border-radius: 6px; }
+  input::file-selector-button { font: inherit; color: var(--gss-teal); cursor: pointer; margin-right: 10px; }
+  .button { border: none; cursor: pointer; font-family: inherit; font-size: 18px; padding: 14px 20px; }
+  .button:disabled { cursor: default; opacity: .75; }
+  @media (max-width: 850px) {
+    .recruitment { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+
+<script>
+  import type { Job } from '../content/site';
+  const form = document.querySelector<HTMLFormElement>('#apply');
+  const select = form?.querySelector('select');
+  const list = document.querySelector<HTMLElement>('#positions')!;
+
+  // Keep the editor preview in sync with unsaved jobs without inserting HTML from the CMS.
+  document.addEventListener('gss:jobs', event => {
+    const jobs = (event as CustomEvent<Job[]>).detail.filter(job => job.open);
+    document.getElementById('no-openings')!.hidden = jobs.length > 0;
+    if (select) select.length = 1;
+    list.replaceChildren(...jobs.map(job => {
+      select?.add(new Option(job.title + ' · ' + job.location, job.id));
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      const title = document.createElement('strong');
+      const location = document.createElement('span');
+      const description = document.createElement('p');
+      const link = document.createElement('a');
+      title.textContent = job.title;
+      location.textContent = job.location;
+      description.textContent = job.description;
+      link.className = 'inline-link';
+      link.href = '#apply';
+      link.dataset.job = job.id;
+      link.textContent = 'Apply for this role';
+      summary.append(title, location);
+      details.append(summary, description);
+      if (form) details.append(link);
+      return details;
+    }));
+  });
+
+  if (form && select) enableApplications(form, select);
+
+  function enableApplications(form: HTMLFormElement, position: HTMLSelectElement) {
+    const file = form.querySelector<HTMLInputElement>('[name=cv]')!;
+    const submit = form.querySelector('button')!;
+    const status = form.querySelector<HTMLElement>('.form-status')!;
+    let requestId = '';
+    const resetStatus = () => {
+      requestId = '';
+      status.textContent = '';
+    };
+    list.addEventListener('click', event => {
+      const link = (event.target as Element).closest<HTMLElement>('[data-job]');
+      if (!link || position.disabled) return;
+      resetStatus();
+      position.value = link.dataset.job!;
+      position.focus({ preventScroll: true });
+    });
+    form.addEventListener('input', resetStatus);
+    file.addEventListener('change', () => {
+      const cv = file.files?.[0];
+      file.setCustomValidity(cv && (!/\.pdf$/i.test(cv.name) || !cv.size || cv.size > 2097152)
+        ? 'Choose a PDF file up to 2 MB.' : '');
+      if (!file.validity.valid) file.reportValidity();
+    });
+    submit.disabled = !!form.dataset.preview;
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      const data = new FormData(form);
+      const fields = form.querySelectorAll('input, select, button');
+      fields.forEach(field => field.setAttribute('disabled', ''));
+      status.dataset.state = 'pending';
+      status.textContent = 'Sending your application…';
+      try {
+        requestId ||= crypto.randomUUID();
+        data.set('request_id', requestId);
+        const response = await fetch(form.action, {
+          method: 'POST', body: data, credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(30000),
+        });
+        if (response.ok && (await response.json()).saved === true) {
+          form.reset();
+          requestId = '';
+          status.dataset.state = 'success';
+          status.textContent = 'Application received. Thank you for sending your CV.';
+        } else {
+          status.dataset.state = 'error';
+          status.textContent = response.status === 410 ? 'This position has closed. Choose another position or a general application.'
+            : response.status === 429 ? 'Too many attempts. Please wait a few minutes and try again.'
+            : [400, 413, 422].includes(response.status) ? 'Check your details and attach a valid PDF up to 2 MB.'
+            : 'We could not confirm receipt. Please try again.';
+        }
+      } catch {
+        status.dataset.state = 'error';
+        status.textContent = 'We could not confirm receipt. Check your connection and try again.';
+      } finally {
+        fields.forEach(field => field.removeAttribute('disabled'));
+      }
+    });
+  }
+</script>

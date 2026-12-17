@@ -26,7 +26,7 @@ const localContact = {
         target: 'http://127.0.0.1:8086',
         changeOrigin: true,
         proxyTimeout: 10_000,
-        rewrite: () => '/?rest_route=/gss/v1/contact',
+        rewrite: path => '/?rest_route=/gss/v1/' + (path === '/api/applications/' ? 'applications' : 'contact'),
         bypass(request) {
           const { host, origin, 'content-type': contentType, 'content-length': contentLength } = request.headers;
           if (request.method !== 'POST' || !contentType
@@ -42,7 +42,7 @@ const localContact = {
           };
         },
       };
-      updateConfig({ vite: { server: { proxy: { '^/api/contact/$': contactProxy } } } });
+      updateConfig({ vite: { server: { proxy: { '^/api/(contact|applications)/$': contactProxy } } } });
     },
   },
 };

@@ -10,7 +10,7 @@ if ( ! is_readable( $path ) ) {
 }
 
 $entries = json_decode( file_get_contents( $path ), true, 512, JSON_THROW_ON_ERROR );
-$pages   = array( 'home', 'about', 'services', 'projects', 'sustainability', 'contact' );
+$pages   = array( 'home', 'about', 'services', 'projects', 'sustainability', 'careers', 'contact' );
 
 foreach ( $entries as $slug => $entry ) {
 	$type = in_array( $slug, $pages, true ) ? 'gss_page' : 'gss_project';

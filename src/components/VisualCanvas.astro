@@ -528,6 +528,7 @@ const { origin } = Astro.props;
 
     function hydrate(entry: Entry, focusText?: string, focusFigure?: number) {
       if (active) endText(active);
+      if (entry.jobs) document.dispatchEvent(new CustomEvent('gss:jobs', { detail: entry.jobs }));
       syncSections(entry.sections);
       syncFigures(entry.figures ?? [], focusFigure);
       for (const node of textNodes) {

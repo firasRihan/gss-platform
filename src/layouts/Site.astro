@@ -51,6 +51,7 @@ const active = (target: string) => path === target || (target === '/projects/' &
       <a class="skip" href="#main">Skip to content</a>
       <a class="brand" href="/" aria-label="GSS home">
         <img src="/assets/brand/gss-mark-green.svg" alt="" width="271" height="96" />
+        <span>Green Services Soriko</span>
       </a>
       <nav class="desktop-nav" aria-label="Main navigation">
         {pages.map(({ path, label }) => <a href={`/${path}/`} aria-current={active(`/${path}/`) ? (Astro.url.pathname === `/${path}/` ? 'page' : 'true') : undefined}>{label}</a>)}

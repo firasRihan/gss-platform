@@ -6,7 +6,9 @@ type ImageSlot = (typeof imageSlots)[number];
 export const projectCategories = ['landfill', 'sorting', 'composting', 'systems', 'other'] as const;
 export type ProjectCategory = (typeof projectCategories)[number];
 type ProjectDetails = { location: string; scope: string; category: ProjectCategory };
+export type Job = { id: string; title: string; location: string; description: string; open: boolean };
 export type Entry = {
+  jobs?: Job[];
   title: string; summary: string; sections: string[][];
   social?: Record<string, string>;
   images?: Partial<Record<ImageSlot, CmsImage>>; project?: ProjectDetails;
@@ -22,6 +24,7 @@ export const pages = [
   { key: 'services', path: 'services', label: 'Services' },
   { key: 'projects', path: 'projects', label: 'Projects' },
   { key: 'sustainability', path: 'esg', label: 'ESG' },
+  { key: 'careers', path: 'careers', label: 'Careers' },
   { key: 'contact', path: 'contact', label: 'Contact Us' },
 ] as const;
 
@@ -179,6 +182,11 @@ async function loadContent(): Promise<Record<string, Entry>> {
     const entry: unknown = Object.hasOwn(entries, key) && (entries as Record<string, unknown>)[key];
     if (!isEntry(entry) || (seed[key].sections.length > 0 && !entry.sections.length && !projects.some(project => project.key === key))) {
       throw new Error(`WordPress entry "${key}" is missing or incomplete.`);
+    }
+    if (key === 'careers' && (!Array.isArray(entry.jobs) || entry.jobs.some(job =>
+      !job || typeof job.open !== 'boolean' || ![job.id, job.title, job.location, job.description].every(value =>
+        typeof value === 'string' && value.trim())))) {
+      throw new Error('WordPress Careers needs a valid job list.');
     }
     validateEntryDetails(key, entry);
     validated[key] = { ...entry, project: undefined };

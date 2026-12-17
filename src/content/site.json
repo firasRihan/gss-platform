@@ -41,6 +41,11 @@
       ["Governance", "We support transparency, regulatory compliance, risk management and clear responsibilities through our quality controls and operating practices."]
     ]
   },
+  "careers": {
+    "title": "Careers",
+    "summary": "Explore opportunities in engineering, construction and facility operations at GSS.",
+    "sections": []
+  },
   "contact": {
     "title": "Contact GSS",
     "summary": "Tell us about your site, its waste streams and the delivery or operating support you need.",
