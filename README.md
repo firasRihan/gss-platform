@@ -2,6 +2,37 @@
 
 The public site is a static Astro and TypeScript build. WordPress is the content-management backend and uses Oracle MySQL 8.4 LTS. [AGENTS.md](AGENTS.md) governs the stack, security and release. [DESIGN.md](DESIGN.md) records the visual direction and design tools.
 
+## Release updates through cPanel
+
+**Content only** — Publish in [WordPress](https://gss.websitelb.com/cms/). The server checks for edits every two minutes. You can skip Git and cPanel.
+
+**Code changes** — Use these steps for routine website and visual editor updates on the current shared host.
+
+1. Open PowerShell in the project folder. Confirm you are on `main`, review the changed files and make sure the build passes.
+
+   ```powershell
+   git status --short --branch
+   git diff
+   npm run build
+   ```
+
+2. If all changes belong in the release, run the commands below. Otherwise, replace `git add .` with `git add -- path/to/file` for each intended file. Check the staged changes for secrets and private files before committing.
+
+   ```powershell
+   git add .
+   git diff --cached
+   git commit -m "Describe your changes"
+   git push origin main
+   ```
+
+3. Open **cPanel → Terminal** and run the release script installed on this account.
+
+   ```bash
+   bash ~/gss-deploy/release-main.sh
+   ```
+
+4. Wait for `Released` and the commit ID. Refresh the [live site](https://gss.websitelb.com/) and check the changed pages. If the script reports `Manual review required`, stop and review the listed files. Dependency, infrastructure and some CMS changes need separate deployment steps.
+
 ## Local preview
 
 Use Node.js 22.23.4 or newer. The current build was checked with Node.js 24.
