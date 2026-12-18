@@ -289,3 +289,12 @@ p {
 @media (max-width: 700px) {
   .footer-bottom { align-items: start; gap: 12px; }
 }
+
+[data-gss-font="Murecho"] { font-family: Murecho, Arial, sans-serif; }
+[data-gss-font="Arial"] { font-family: Arial, sans-serif; }
+[data-gss-font="Georgia"] { font-family: Georgia, serif; }
+[data-gss-font="Verdana"] { font-family: Verdana, sans-serif; }
+[data-gss-font="Tahoma"] { font-family: Tahoma, sans-serif; }
+[data-gss-font="Times New Roman"] { font-family: "Times New Roman", serif; }
+[data-gss-font="Courier New"] { font-family: "Courier New", monospace; }
+[data-gss-text^="copy:"] { overflow-wrap: anywhere; }

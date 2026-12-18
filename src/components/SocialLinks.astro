@@ -13,14 +13,14 @@ const profiles = [
   const url = URL.parse(href);
   const valid = url?.protocol === 'https:' && !url.username && !url.password && !url.port
     && url.hostname.replace(/^www[.]/, '') === profile.network + '.com' && url.pathname.length > 1;
-  return { ...profile, href: valid ? href : '' };
+  return { ...profile, label: contact.copy?.['social-' + profile.network] ?? profile.label, href: valid ? href : '' };
 }).filter(profile => editing || profile.href);
 ---
 {profiles.length > 0 && <ul class:list={['social', { labeled }]} aria-label="GSS social media">
   {profiles.map(({network, label, href, path}) => <li>
     <a href={editing ? undefined : href} aria-label={label}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d={path} /></svg>
-      {labeled && label}
+      {labeled && <span class="profile-label" data-gss-text={'copy:social-' + network}>{label}</span>}
     </a>
     {editing && <span data-gss-text={'social:' + network} data-gss-value={href} data-gss-placeholder="Add profile URL">{href || 'Add profile URL'}</span>}
   </li>)}
@@ -34,5 +34,5 @@ const profiles = [
   a[href]:hover { text-decoration: underline; text-underline-offset: 5px; }
   .social:not(.labeled) a:hover { background: #d5e8d5; border-radius: 50%; }
   a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-  span { display: block; margin: 0 0 14px 37px; overflow-wrap: anywhere; font-size: 16px; color: #caeeab; }
+  span:not(.profile-label) { display: block; margin: 0 0 14px 37px; overflow-wrap: anywhere; font-size: 16px; color: #caeeab; }
 </style>

@@ -49,17 +49,20 @@
 #gss-project-trash .button-primary { background: #b32d2e; border-color: #b32d2e; }
 #gss-project-trash .button-primary:is(:hover, :focus) { background: #8a2424; border-color: #8a2424; }
 
-#gss-jobs {
+:is(#gss-jobs, #gss-collection) {
 	box-sizing: border-box;
 	width: min(620px, 95vw);
 	max-height: 85dvh;
 	padding: 0 24px;
 	border: 1px solid #c3c4c7;
 }
-#gss-jobs::backdrop { background: #001e20a6; }
-#gss-jobs fieldset { display: grid; gap: 12px; border-block-start: 1px solid #c3c4c7; padding: 18px 0; }
-#gss-jobs label { font-weight: 600; }
-#gss-jobs :is(input:not([type=checkbox]), textarea) { display: block; width: 100%; margin-top: 4px; font-weight: 400; }
-#gss-jobs .button-link-delete { justify-self: start; }
+:is(#gss-jobs, #gss-collection)::backdrop { background: #001e20a6; }
+:is(#gss-jobs, #gss-collection) fieldset { display: grid; gap: 12px; border-block-start: 1px solid #c3c4c7; padding: 18px 0; }
+:is(#gss-jobs, #gss-collection) label { font-weight: 600; }
+:is(#gss-jobs, #gss-collection) :is(input:not([type=checkbox]), textarea) { display: block; width: 100%; margin-top: 4px; font-weight: 400; }
+:is(#gss-jobs, #gss-collection) .button-link-delete { justify-self: start; }
 .gss-job-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 0; background: white; }
 #gss-add-job { margin-right: auto; }
+
+#gss-collection img { max-width: 180px; max-height: 130px; }
+#gss-collection fieldset div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

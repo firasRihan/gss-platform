@@ -106,6 +106,7 @@ const { origin } = Astro.props;
     ['Ink', '#223229'], ['Teal', '#075b5e'], ['Forest green', '#1d4c41'],
     ['Gray-green', '#52665b'], ['Light green', '#97d664'],
   ] as const;
+  const fontFamilies = ['Murecho', 'Arial', 'Georgia', 'Verdana', 'Tahoma', 'Times New Roman', 'Courier New'];
   const fontSizes = [
     ['1', 'Default'], ['2', '16 px'], ['3', '18 px'], ['4', '20 px'], ['5', '24 px'], ['6', '28 px'],
   ] as const;
@@ -126,11 +127,13 @@ const { origin } = Astro.props;
     // Native commands use font elements while editing. Store preset spans for the public site's CSP.
     const colorAttribute = editing ? 'data-gss-color' : 'color';
     const sizeAttribute = editing ? 'data-gss-size' : 'size';
-    const selector = editing ? 'span:is([data-gss-color], [data-gss-size])' : 'font';
+    const selector = editing ? 'span:is([data-gss-color], [data-gss-size], [data-gss-font])' : 'font';
     for (const element of root.querySelectorAll(selector)) {
       const color = element.getAttribute(colorAttribute)?.toLowerCase();
       const size = element.getAttribute(sizeAttribute);
       const replacement = document.createElement(editing ? 'font' : 'span');
+      const font = element.getAttribute(editing ? 'data-gss-font' : 'face');
+      if (font && fontFamilies.includes(font)) replacement.setAttribute(editing ? 'face' : 'data-gss-font', font);
       if (color && textColors.some(([, value]) => value === color)) {
         replacement.setAttribute(editing ? 'color' : 'data-gss-color', color);
       }
@@ -178,7 +181,9 @@ const { origin } = Astro.props;
         frame = 0;
         for (const { element, button } of controls) {
           const rect = element.getBoundingClientRect();
-          button.hidden = !rect.width || rect.bottom < 0 || rect.top > innerHeight;
+          const clip = element.closest('[data-lenis-prevent]')?.getBoundingClientRect();
+          button.hidden = !rect.width || !rect.height || rect.bottom < 0 || rect.top > innerHeight
+            || !!clip && (rect.top < clip.top - 1 || rect.top >= clip.bottom);
           button.style.left = `${Math.max(0, Math.min(rect.right - 34, innerWidth - 34))}px`;
           button.style.top = `${Math.max(0, rect.top - 16)}px`;
         }
@@ -275,6 +280,9 @@ const { origin } = Astro.props;
       toolbar.setAttribute('aria-label', 'Text formatting');
       let range: Range | undefined;
       const toggles = new Map<string, HTMLButtonElement>();
+      const fontSelect = document.createElement('select');
+      fontSelect.setAttribute('aria-label', 'Font family');
+      for (const family of fontFamilies) fontSelect.add(new Option(family, family));
       const sizeSelect = document.createElement('select');
       sizeSelect.setAttribute('aria-label', 'Font size');
       for (const [value, label] of fontSizes) sizeSelect.add(new Option(label, value));
@@ -284,6 +292,7 @@ const { origin } = Astro.props;
           range = selection.getRangeAt(0).cloneRange();
           const start = range.startContainer;
           const element = start instanceof Element ? start : start.parentElement;
+          fontSelect.value = element?.closest('font[face]')?.getAttribute('face') ?? 'Murecho';
           sizeSelect.value = element?.closest('font[size]')?.getAttribute('size') ?? '1';
           for (const [name, button] of toggles) button.setAttribute('aria-pressed', String(document.queryCommandState(name)));
         }
@@ -296,7 +305,7 @@ const { origin } = Astro.props;
           selection?.removeAllRanges();
           selection?.addRange(range);
         }
-        if (name === 'foreColor' || name === 'fontSize') document.execCommand('styleWithCSS', false, 'false');
+        if (name === 'fontName' || name === 'foreColor' || name === 'fontSize') document.execCommand('styleWithCSS', false, 'false');
         document.execCommand(name, false, value);
         rememberSelection();
         notifyText(node);
@@ -307,7 +316,12 @@ const { origin } = Astro.props;
       const sizeLabel = document.createElement('label');
       sizeLabel.className = 'gss-rich-size';
       sizeLabel.append('Size', sizeSelect);
-      toolbar.append(sizeLabel);
+      const fontLabel = document.createElement('label');
+      fontLabel.className = 'gss-rich-size';
+      fontLabel.append('Font', fontSelect);
+      fontSelect.addEventListener('pointerdown', rememberSelection);
+      fontSelect.addEventListener('change', () => command('fontName', fontSelect.value));
+      toolbar.append(fontLabel, sizeLabel);
       for (const [label, name] of [
         ['Bold', 'bold'], ['Italic', 'italic'], ['Underline', 'underline'],
         ['Bulleted list', 'insertUnorderedList'], ['Numbered list', 'insertOrderedList'],
@@ -406,6 +420,7 @@ const { origin } = Astro.props;
     function bindText(node: HTMLElement) {
       const field = node.dataset.gssText!;
       const label = field === 'title' ? 'Edit title' : field === 'summary' ? 'Edit summary'
+        : field.startsWith('copy:') ? 'Edit ' + field.slice(5).replaceAll('-', ' ')
         : field.startsWith('social:') ? 'Edit ' + field.slice(7) + ' URL'
         : field === 'location' ? 'Edit location' : field === 'scope' ? 'Edit scope'
         : field === 'supportingCaption' ? 'Edit photo caption'
@@ -507,6 +522,9 @@ const { origin } = Astro.props;
       overlay!.hidden = false;
       controls = [
         ...textNodes.map(bindText),
+        ...Array.from(document.querySelectorAll<HTMLElement>('[data-gss-source]'), source =>
+          pencil(source, 'Edit shared content on ' + source.dataset.gssSource, () =>
+            send('gss:open-source', { path: source.dataset.gssSource }))),
         ...photos.map(photo => pencil(photo, photo.dataset.gssImage === 'main' ? 'Replace main photo' : 'Replace supporting photo',
           () => send('gss:photo', { field: photo.dataset.gssImage }))),
         ...photoPlaceholders.map(photo => pencil(photo, photo.dataset.gssAddPhoto === 'main' ? 'Add main photo' : 'Add supporting photo',
@@ -516,9 +534,16 @@ const { origin } = Astro.props;
       figureAdd?.addEventListener('click', () => send('gss:figure-add'));
       document.querySelector('[data-gss-section-add]')?.addEventListener('click', () => send('gss:section-add'));
       document.addEventListener('click', event => {
+        if ((event.target as Element).closest('[contenteditable]')) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         const link = (event.target as HTMLElement).closest?.('a');
         if (link && !link.getAttribute('href')?.startsWith('#')) event.preventDefault();
       }, true);
+      document.addEventListener('toggle', position, true);
+      document.addEventListener('scroll', position, true);
       document.addEventListener('submit', event => event.preventDefault(), true);
       window.addEventListener('resize', position);
       window.addEventListener('scroll', position, { passive: true });
@@ -528,6 +553,13 @@ const { origin } = Astro.props;
 
     function hydrate(entry: Entry, focusText?: string, focusFigure?: number) {
       if (active) endText(active);
+      if (entry.certifications) {
+        const certifications = entry.certifications.map(({ title, description, image }) => {
+          const url = image && URL.parse(image.url);
+          return { title, description, image: url?.origin === origin && !url.username && !url.password ? image : undefined };
+        });
+        document.dispatchEvent(new CustomEvent('gss:certifications', { detail: certifications }));
+      }
       if (entry.jobs) document.dispatchEvent(new CustomEvent('gss:jobs', { detail: entry.jobs }));
       syncSections(entry.sections);
       syncFigures(entry.figures ?? [], focusFigure);
@@ -537,6 +569,7 @@ const { origin } = Astro.props;
         const value = field === 'title' || field === 'summary' ? entry[field]
           : field === 'supportingCaption' ? entry.supportingCaption ?? originals.get(node)?.value ?? ''
           : field === 'location' || field === 'scope' ? entry.project?.[field]
+          : field?.startsWith('copy:') ? entry.copy?.[field.slice(5)] ?? originals.get(node)?.value
           : field?.startsWith('social:') ? entry.social?.[field.slice(7)] ?? ''
           : indexes ? entry.sections[Number(indexes[1])]?.[Number(indexes[2])] : undefined;
         if (typeof value !== 'string') continue;
@@ -566,7 +599,7 @@ const { origin } = Astro.props;
         }
       }
       for (const photo of photos) {
-        const key = photo.dataset.gssImage as 'main' | 'detail';
+        const key = photo.dataset.gssImage as keyof NonNullable<Entry['images']>;
         const image = entry.images?.[key];
         const original = sources.get(photo)!;
         const candidate = image ? URL.parse(image.url) : null;
@@ -583,6 +616,15 @@ const { origin } = Astro.props;
       for (const { element, original } of captions) {
         const slot = element.dataset.gssCaption as 'main' | 'detail';
         element.textContent = entry.images?.[slot]?.alt ?? original;
+      }
+      if (entry.gallery) {
+        const gallery = entry.gallery.filter(image => {
+          const url = URL.parse(image.url);
+          return image.id !== entry.images?.detail?.id && url?.origin === origin && !url.username && !url.password;
+        });
+        document.dispatchEvent(new CustomEvent('gss:gallery', {
+          detail: gallery.map(image => ({ ...image, caption: entry.copy?.['gallery-' + image.id] ?? image.alt })),
+        }));
       }
       position();
       const target = focusText && textNodes.find(node => node.dataset.gssText === focusText);

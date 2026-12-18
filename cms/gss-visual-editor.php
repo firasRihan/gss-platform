@@ -88,6 +88,7 @@ function gss_visual_entry( WP_Post $post ) {
 	}
 	$entry['version'] = hash( 'sha256', serialize( array(
 		$post->post_title, $post->post_excerpt, $post->post_content, $entry['images'],
+		$entry['copy'], $entry['gallery'] ?? null, $entry['locations'] ?? null, $entry['certifications'] ?? null,
 		$entry['jobs'] ?? null, $entry['social'] ?? null, $entry['project'] ?? null, $entry['figures'] ?? null, $entry['supportingCaption'] ?? null, $post->post_status,
 		get_post_meta( $post->ID, '_gss_image_main', true ), get_post_meta( $post->ID, '_gss_image_detail', true ),
 	) ) );
@@ -119,6 +120,48 @@ function gss_visual_jobs( $raw ) {
 	return array_values( $jobs );
 }
 
+function gss_visual_collection( $key, $items ) {
+	$error = new WP_Error( 'gss_invalid_' . $key, 'Check the required fields for ' . $key . '.', array( 'status' => 422 ) );
+	if ( ! is_array( $items ) || count( $items ) > ( 'gallery' === $key ? 20 : 100 ) ) {
+		return $error;
+	}
+	$clean = array();
+	foreach ( $items as $item ) {
+		if ( 'gallery' === $key ) {
+			if ( ! is_int( $item ) || $item <= 0 || in_array( $item, $clean, true ) || ! gss_content_image( $item ) ) {
+				return new WP_Error( 'gss_gallery', 'Choose distinct JPEG, PNG or WebP photos up to 12 MiB with alternative text.', array( 'status' => 422 ) );
+			}
+			$clean[] = $item;
+			continue;
+		}
+		$row = array();
+		$fields = 'locations' === $key ? array( 'label' ) : array( 'title', 'description' );
+		foreach ( $fields as $field ) {
+			$value = is_string( $item[ $field ] ?? null ) ? $item[ $field ] : '';
+			$row[ $field ] = 'description' === $field ? sanitize_textarea_field( $value ) : sanitize_text_field( $value );
+			if ( '' === $row[ $field ] || strlen( $row[ $field ] ) > ( 'description' === $field ? 20000 : 800 ) ) {
+				return $error;
+			}
+		}
+		if ( 'certifications' === $key && isset( $item['image'] ) ) {
+			if ( ! is_int( $item['image'] ) || ! gss_content_image( $item['image'] ) ) {
+				return new WP_Error( 'gss_certificate', 'Select a valid certificate image with alternative text.', array( 'status' => 422 ) );
+			}
+			$row['image'] = $item['image'];
+		}
+		if ( 'locations' === $key ) {
+			foreach ( array( 'latitude' => 90, 'longitude' => 180 ) as $field => $maximum ) {
+				if ( ! is_numeric( $item[ $field ] ?? null ) || abs( (float) $item[ $field ] ) > $maximum ) {
+					return $error;
+				}
+				$row[ $field ] = (float) $item[ $field ];
+			}
+		}
+		$clean[] = $row;
+	}
+	return $clean;
+}
+
 function gss_visual_save( WP_REST_Request $request ) {
 	$id = (int) ( $request->get_url_params()['id'] ?? 0 );
 	$post = $id ? get_post( $id ) : null;
@@ -142,6 +185,58 @@ function gss_visual_save( WP_REST_Request $request ) {
 		return $project;
 	}
 	$project_meta = array();
+	if ( array_key_exists( 'copy', $data ) ) {
+		$copy = array();
+		if ( ! is_array( $data['copy'] ) || count( $data['copy'] ) > 500 ) {
+			return new WP_Error( 'gss_copy', 'Invalid page text.', array( 'status' => 422 ) );
+		}
+		foreach ( $data['copy'] as $key => $value ) {
+			if ( ! is_string( $key ) || ! preg_match( '/^[a-z][a-z0-9_-]{0,119}$/iD', $key ) || ! is_string( $value ) || strlen( $value ) > 12000 ) {
+				return new WP_Error( 'gss_copy', 'Check the page text and its length.', array( 'status' => 422 ) );
+			}
+			$value = sanitize_textarea_field( $value );
+			if ( preg_match( '/^figure-[0-9]+-value$/D', $key ) && '' !== $value && ! preg_match( '/^[0-9]{1,12}(?:[.][0-9]{1,2})?$/D', $value ) ) {
+				return new WP_Error( 'gss_metric', 'Enter a figure without commas, with up to two decimal places.', array( 'status' => 422 ) );
+			}
+			if ( 'email' === $key && ! is_email( $value ) ) {
+				return new WP_Error( 'gss_email', 'Enter a valid contact email address.', array( 'status' => 422 ) );
+			}
+			if ( '' !== $value ) {
+				$copy[ $key ] = $value;
+			}
+		}
+		if ( $copy !== (array) ( $current['copy'] ?? array() ) ) {
+			$project_meta['_gss_copy'] = $copy;
+		}
+	}
+	$collections = $creating || 'gss_project' === $post->post_type ? array( 'locations', 'gallery' )
+		: ( isset( $current['certifications'] ) ? array( 'certifications' ) : array() );
+	foreach ( $collections as $key ) {
+		if ( ! array_key_exists( $key, $data ) ) {
+			continue;
+		}
+		$values = gss_visual_collection( $key, $data[ $key ] );
+		if ( is_wp_error( $values ) ) {
+			return $values;
+		}
+		$prior = 'gallery' === $key ? array_column( $current['gallery'] ?? array(), 'id' ) : ( $current[ $key ] ?? array() );
+		if ( 'certifications' === $key ) {
+			foreach ( $prior as $i => $certificate ) {
+				if ( isset( $certificate['image'] ) ) {
+					$prior[ $i ]['image'] = $certificate['image']['id'];
+				}
+			}
+			if ( ! current_user_can( 'upload_files' ) && array_column( $prior, 'image' ) !== array_column( $values, 'image' ) ) {
+				return new WP_Error( 'gss_certificate_permission', 'Photo editing permission required.', array( 'status' => 403 ) );
+			}
+		}
+		if ( $values != $prior ) {
+			if ( 'gallery' === $key && ! current_user_can( 'upload_files' ) ) {
+				return new WP_Error( 'gss_gallery_permission', 'Photo editing permission required.', array( 'status' => 403 ) );
+			}
+			$project_meta[ '_gss_' . $key ] = $values;
+		}
+	}
 	if ( isset( $current['jobs'] ) && array_key_exists( 'jobs', $data ) ) {
 		$jobs = gss_visual_jobs( $data['jobs'] );
 		if ( is_wp_error( $jobs ) ) {
@@ -226,7 +321,7 @@ function gss_visual_save( WP_REST_Request $request ) {
 	}
 	$image_ids = array();
 	foreach ( $images as $slot => $id ) {
-		if ( ! in_array( $slot, array( 'main', 'detail' ), true ) || ! is_int( $id ) || ! gss_content_image( $id ) ) {
+		if ( ! in_array( $slot, array( 'main', 'detail', 'materials', 'direction', 'sorting' ), true ) || ! is_int( $id ) || ! gss_content_image( $id ) ) {
 			return new WP_Error( 'gss_invalid_image', 'Choose a JPEG, PNG or WebP image under 12 MiB with alt text.', array( 'status' => 422 ) );
 		}
 		if ( ( $post ? (int) get_post_meta( $post->ID, "_gss_image_$slot", true ) : 0 ) !== $id
@@ -238,7 +333,7 @@ function gss_visual_save( WP_REST_Request $request ) {
 	if ( $creating ) {
 		return gss_visual_create_project( $data['createToken'] ?? '', $title, $summary, implode( "\n\n", $blocks ), $project, $image_ids, $project_meta );
 	}
-	foreach ( array( 'main', 'detail' ) as $slot ) {
+	foreach ( array( 'main', 'detail', 'materials', 'direction', 'sorting' ) as $slot ) {
 		if ( ! isset( $image_ids[ $slot ] ) && get_post_meta( $post->ID, "_gss_image_$slot", true )
 			&& ! current_user_can( 'upload_files' ) ) {
 			return new WP_Error( 'gss_image_permission', 'You do not have permission to change images.', array( 'status' => 403 ) );
@@ -273,7 +368,7 @@ function gss_visual_save( WP_REST_Request $request ) {
 			return $result;
 		}
 	}
-	foreach ( array( 'main', 'detail' ) as $slot ) {
+	foreach ( array( 'main', 'detail', 'materials', 'direction', 'sorting' ) as $slot ) {
 		if ( isset( $image_ids[ $slot ] ) ) {
 			update_post_meta( $post->ID, "_gss_image_$slot", $image_ids[ $slot ] );
 		} else {
@@ -489,6 +584,11 @@ function gss_visual_admin() {
 				<?php if ( current_user_can( get_post_type_object( 'gss_page' )->cap->publish_posts ) ) : ?>
 					<button type="button" class="button" id="gss-manage-jobs" hidden>Manage jobs</button>
 				<?php endif; ?>
+				<button type="button" class="button" data-collection="locations" hidden>Map locations</button>
+				<button type="button" class="button" data-collection="certifications" hidden>Certifications</button>
+				<?php if ( current_user_can( 'upload_files' ) ) : ?>
+					<button type="button" class="button" data-collection="gallery" hidden>Supporting photos</button>
+				<?php endif; ?>
 				<button type="button" class="button" id="gss-add-section" hidden>Add section</button>
 				<button type="button" class="button" id="gss-discard" disabled>Discard</button>
 				<button type="button" class="button button-primary" id="gss-save" disabled>Save changes</button>
@@ -506,6 +606,18 @@ function gss_visual_admin() {
 				</select>
 			</div>
 		</div>
+		<dialog id="gss-collection" aria-labelledby="gss-collection-title">
+			<form>
+				<h2 id="gss-collection-title"></h2>
+				<p></p>
+				<div class="gss-items"></div>
+				<div class="gss-job-actions">
+					<button type="button" class="button" id="gss-item-add"></button>
+					<button type="button" class="button" id="gss-item-cancel">Cancel</button>
+					<button class="button button-primary">Update preview</button>
+				</div>
+			</form>
+		</dialog>
 		<dialog id="gss-jobs" aria-labelledby="gss-jobs-title">
 			<form>
 				<h2 id="gss-jobs-title">Manage jobs</h2>

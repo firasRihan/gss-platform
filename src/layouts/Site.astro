@@ -3,11 +3,13 @@ import '../styles/site.css';
 import '../styles/motion.css';
 import '../styles/website.css';
 import 'lenis/dist/lenis.css';
-import { email, pages } from '../content/site';
+import { email as defaultEmail, pages, getContent } from '../content/site';
 import SocialLinks from '../components/SocialLinks.astro';
 import VisualCanvas from '../components/VisualCanvas.astro';
 
 const { title, description, image = '/assets/brand/gss-hero-4k.webp', closing = true } = Astro.props;
+const { home, contact } = await getContent();
+const email = contact.copy?.email ?? defaultEmail;
 const path = Astro.url.pathname;
 const isHome = path === '/';
 const logo = '/assets/brand/gss-logo-green-white.svg';
@@ -70,15 +72,15 @@ const active = (target: string) => path === target || (target === '/projects/' &
     </header>
     <main id="main" tabindex="-1"><slot /></main>
     <footer>
-      {closing && <div class="closing">
-        <h2>Let’s discuss<br /> your next project.</h2>
-        <a class="button" href="/contact/">Discuss a project</a>
+      {closing && <div class="closing" data-gss-source={isHome ? undefined : '/'}>
+        <h2 data-gss-text={isHome ? 'copy:closing' : undefined} data-gss-value={home.copy?.closing ?? 'Let’s discuss your next project.'}>{home.copy?.closing ?? <>Let’s discuss<br /> your next project.</>}</h2>
+        <a class="button" href="/contact/" data-gss-text={isHome ? 'copy:closing-button' : undefined}>{home.copy?.['closing-button'] ?? 'Discuss a project'}</a>
       </div>}
       <div class="footer-bottom">
-        <span>GSS · Green Services Soriko</span>
-        <a href={`mailto:${email}`}>{email}</a>
+        <span data-gss-text={isHome ? 'copy:footer-brand' : undefined}>{home.copy?.['footer-brand'] ?? 'GSS · Green Services Soriko'}</span>
+        <a href={`mailto:${email}`} data-gss-source={path === '/contact/' ? undefined : '/contact/'}>{email}</a>
         <SocialLinks />
-        <span>© {new Date().getFullYear()} GSS</span>
+        <span>© {new Date().getFullYear()} <span data-gss-text={isHome ? 'copy:copyright' : undefined}>{home.copy?.copyright ?? 'GSS'}</span></span>
       </div>
     </footer>
     {editorOrigin && <VisualCanvas origin={editorOrigin} />}

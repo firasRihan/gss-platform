@@ -261,7 +261,7 @@ function gss_requests_admin() {
 }
 
 function gss_application_save( WP_REST_Request $request ) {
-	if ( '1' !== getenv( 'GSS_ACCEPT_APPLICATIONS' ) ) {
+	if ( '0' === getenv( 'GSS_ACCEPT_APPLICATIONS' ) ) {
 		return new WP_Error( 'gss_applications_closed', 'Applications are closed.', array( 'status' => 403 ) );
 	}
 	global $wpdb;

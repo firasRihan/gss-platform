@@ -1,11 +1,13 @@
 ---
 import SocialLinks from '../components/SocialLinks.astro';
+import AdditionalText from '../components/AdditionalText.astro';
 import Site from '../layouts/Site.astro';
-import { email, getContent } from '../content/site';
+import { email as defaultEmail, getContent } from '../content/site';
 import { getCountries, getCountryCallingCode } from 'libphonenumber-js/min';
 import '../styles/contact.css';
 
 const { contact } = await getContent();
+const email = contact.copy?.email ?? defaultEmail;
 const preview = !Astro.site && !(import.meta.env.DEV && process.env.GSS_LOCAL_CONTACT_KEY);
 const countryNames = new Intl.DisplayNames('en', { type: 'region' });
 const flagAliases: Record<string, string> = { AC: 'sh-ac', TA: 'sh-ta' };
@@ -14,34 +16,49 @@ const countries = getCountries().filter(code => code !== 'IL').map(code => ({
   flag: flagAliases[code] ?? code.toLowerCase(),
 })).sort((left, right) => left.name.localeCompare(right.name, 'en'));
 const defaultCountry = countries.find(({ code }) => code === 'LB')!;
+const defaults = {
+  "phone-error": "Enter a valid phone number for the selected country, or include an international calling code.",
+  "sending": "Sending your request…",
+  "busy": "Too many requests. Please wait a minute and try again.",
+  "validation": "Check your name, email address, phone number and project details, then try again.",
+  "retry": "Please try sending your request again.",
+  "received": "Request received. Thank you for getting in touch. We’ll get back to you as soon as possible.",
+  "error": "We couldn’t save your request. Try again or email us directly.",
+  "connection": "We couldn’t confirm your request. Try again or email us directly.",
+  "optional": "(optional)",
+  "search": "Search countries or codes",
+  "no-results": "No matching countries.",
+  "pending": "Sending…"
+};
+const messages = Object.fromEntries(Object.entries(defaults).map(([key, text]) => [key, contact.copy?.[key] ?? text]));
 ---
 <Site title={contact.title} description={contact.summary} closing={false}>
-  <section class="section contact-layout contour-field">
+  <section data-form-messages={JSON.stringify(messages)} class="section contact-layout contour-field">
     <div class="contact-intro page-copy" data-enter>
       <h1 data-gss-text="title">{contact.title}</h1>
       <p data-gss-text="summary">{contact.summary}</p>
       <SocialLinks labeled />
-      <a class="inline-link contact-email" href={`mailto:${email}`}>{email}</a>
+      <a class="inline-link contact-email" data-gss-text="copy:email" href={`mailto:${email}`}>{email}</a>
     </div>
     <form class="contact-form" method="post" action="/api/contact/" aria-labelledby="contact-form-title" data-preview={preview ? 'true' : undefined}>
-      <h2 id="contact-form-title">Discuss your project</h2>
-      <p class="form-instructions">First name, last name, email and project details are required.</p>
+      <h2 id="contact-form-title" data-gss-text="copy:form-title">{contact.copy?.["form-title"] ?? "Discuss your project"}</h2>
+      <p class="form-instructions" data-gss-text="copy:instructions">{contact.copy?.["instructions"] ?? "First name, last name, email and project details are required."}</p>
       <div class="contact-fields">
         <label>
-          First name
+          <span class="editable-label" data-gss-text="copy:first-name">{contact.copy?.["first-name"] ?? "First name"}</span>
           <input name="first_name" autocomplete="given-name" required maxlength="60" />
         </label>
         <label>
-          Last name
+          <span class="editable-label" data-gss-text="copy:last-name">{contact.copy?.["last-name"] ?? "Last name"}</span>
           <input name="last_name" autocomplete="family-name" required maxlength="60" />
         </label>
         <label>
-          Email address
+          <span class="editable-label" data-gss-text="copy:address">{contact.copy?.["address"] ?? "Email address"}</span>
           <input type="email" name="email" autocomplete="email" required maxlength="254" />
         </label>
         <div class="contact-phone">
           <label for="contact-phone">
-            <span class="contact-field-label">Phone number <small>(optional)</small></span>
+            <span class="contact-field-label"><span class="editable-label" data-gss-text="copy:phone">{contact.copy?.["phone"] ?? "Phone number"}</span> <small>{messages.optional}</small></span>
           </label>
           <div class="contact-phone-controls">
             <button type="button" id="contact-phone-country" class="contact-country-trigger" data-country={defaultCountry.code}
@@ -55,7 +72,7 @@ const defaultCountry = countries.find(({ code }) => code === 'LB')!;
             <input id="contact-phone" name="phone" type="tel" autocomplete="tel-national" maxlength="40" aria-describedby="contact-phone-error" />
             <div id="contact-country-picker" class="contact-country-picker" role="group" aria-label="Country code" hidden>
               <label class="sr-only" for="contact-country-search">Search countries or calling codes</label>
-              <input id="contact-country-search" type="search" placeholder="Search countries or codes" autocomplete="off" />
+              <input id="contact-country-search" type="search" placeholder={messages.search} autocomplete="off" />
               <div class="contact-country-results" role="group" aria-label="Countries and calling codes" tabindex="0" data-lenis-prevent>
                 <ul>
                   {countries.map(({ code, name, callingCode, flag }) => (
@@ -71,29 +88,29 @@ const defaultCountry = countries.find(({ code }) => code === 'LB')!;
                     </li>
                   ))}
                 </ul>
-                <p data-country-empty role="status" hidden>No matching countries.</p>
+                <p data-country-empty role="status" hidden>{messages['no-results']}</p>
               </div>
             </div>
           </div>
           <p id="contact-phone-error" class="contact-field-error" aria-live="polite" hidden></p>
         </div>
         <label class="contact-field-wide">
-          <span class="contact-field-label">Organization <small>(optional)</small></span>
+          <span class="contact-field-label"><span class="editable-label" data-gss-text="copy:organisation">{contact.copy?.["organisation"] ?? "Organization"}</span> <small>{messages.optional}</small></span>
           <input name="organisation" autocomplete="organization" maxlength="160" />
         </label>
         <label class="contact-field-wide">
-          Project details
+          <span class="editable-label" data-gss-text="copy:message">{contact.copy?.["message"] ?? "Project details"}</span>
           <textarea name="message" rows="3" maxlength="3000" required aria-describedby="contact-message-hint"></textarea>
-          <span id="contact-message-hint">Tell us the location, what you need, and any target dates.</span>
+          <span id="contact-message-hint" data-gss-text="copy:message-hint">{contact.copy?.["message-hint"] ?? "Tell us the location, what you need, and any target dates."}</span>
         </label>
       </div>
       <input type="text" name="website" hidden tabindex="-1" autocomplete="off" aria-hidden="true" />
       {preview && <p class="form-preview">Preview mode. Submissions are available on the connected site.</p>}
       <div class="contact-actions">
-        <p class="form-privacy">We use these details to respond to your request.</p>
+        <p class="form-privacy" data-gss-text="copy:privacy">{contact.copy?.["privacy"] ?? "We use these details to respond to your request."}</p>
         <button type="submit" class="button contact-submit">
-          <span class="contact-submit-label">Send request</span>
-          <span class="contact-submit-pending"><span class="contact-submit-spinner" aria-hidden="true"></span>Sending…</span>
+          <span class="contact-submit-label" data-gss-text="copy:send">{contact.copy?.["send"] ?? "Send request"}</span>
+          <span class="contact-submit-pending"><span class="contact-submit-spinner" aria-hidden="true"></span>{messages.pending}</span>
         </button>
       </div>
       <p class="form-status" role="status"></p>
@@ -106,11 +123,13 @@ const defaultCountry = countries.find(({ code }) => code === 'LB')!;
       <div>{paragraphs.map((paragraph, part) => <p data-gss-text={`section:${index}:${part + 1}`}>{paragraph}</p>)}</div>
     </article>)}
   </section>}
+  <AdditionalText entry={contact} fields={defaults} />
 </Site>
 
 <script>
   import { AsYouType, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
 
+  const messages: Record<string, string> = JSON.parse(document.querySelector<HTMLElement>('[data-form-messages]')!.dataset.formMessages!);
   const form = document.querySelector<HTMLFormElement>('.contact-form');
   const status = form?.querySelector<HTMLElement>('.form-status');
   const submit = form?.querySelector<HTMLButtonElement>('button[type=submit]');
@@ -188,7 +207,7 @@ const defaultCountry = countries.find(({ code }) => code === 'LB')!;
         defaultCountry: country.dataset.country as CountryCode, extract: false,
       }) : undefined;
       if (!parsed?.isValid() || !/^\+[1-9][0-9]{6,14}$/.test(parsed.number)) {
-        showPhoneError('Enter a valid phone number for the selected country, or include an international calling code.');
+        showPhoneError(messages['phone-error']);
         return null;
       }
       if (parsed.country && parsed.country !== country.dataset.country) chooseCountry(parsed.country);
@@ -277,7 +296,7 @@ const defaultCountry = countries.find(({ code }) => code === 'LB')!;
       }
 
       submit.disabled = true;
-      showStatus('Sending your request…', 'pending');
+      showStatus(messages['sending'], 'pending');
       try {
         const data = new FormData(form);
         data.set('phone', number);
@@ -294,22 +313,22 @@ const defaultCountry = countries.find(({ code }) => code === 'LB')!;
         });
 
         if (response.status === 429) {
-          showStatus('Too many requests. Please wait a minute and try again.', 'error');
+          showStatus(messages['busy'], 'error');
         } else if (response.status === 400) {
-          showStatus('Check your name, email address, phone number and project details, then try again.', 'error');
+          showStatus(messages['validation'], 'error');
         } else if (response.status === 409) {
           previous = undefined;
-          showStatus('Please try sending your request again.', 'error');
+          showStatus(messages['retry'], 'error');
         } else if (response.ok && (await response.json()).saved === true) {
           form.reset();
           previous = undefined;
-          showStatus('Request received. Thank you for getting in touch. We’ll get back to you as soon as possible.', 'success');
+          showStatus(messages['received'], 'success');
           status.scrollIntoView({ block: 'nearest', behavior: 'instant' });
         } else {
-          showStatus('We couldn’t save your request. Try again or email us directly.', 'error');
+          showStatus(messages['error'], 'error');
         }
       } catch {
-        showStatus('We couldn’t confirm your request. Try again or email us directly.', 'error');
+        showStatus(messages['connection'], 'error');
       } finally {
         submit.disabled = false;
       }

@@ -1,0 +1,20 @@
+---
+import type { Entry } from '../content/site';
+interface Props { entry: Entry; fields: Record<string, string> }
+const { entry, fields } = Astro.props;
+---
+{process.env.GSS_EDITOR_ORIGIN && <details class="additional-text">
+  <summary>More text and labels</summary>
+  {Object.entries(fields).map(([key, fallback]) => <div>
+    <strong>{key.replaceAll('-', ' ')}</strong>
+    <p data-gss-text={'copy:' + key} data-gss-value={entry.copy?.[key] ?? fallback}>{entry.copy?.[key] ?? fallback}</p>
+  </div>)}
+</details>}
+<style>
+  .additional-text { display: none; margin: 28px var(--gss-gutter); padding: 20px; border: 1px solid #88a898; background: white; color: var(--gss-teal); }
+  :global(html[data-gss-editing]) .additional-text { display: block; }
+  summary { cursor: pointer; font-weight: 650; }
+  .additional-text div { border-top: 1px solid #dce9df; padding: 16px 38px 0 0; margin-top: 16px; }
+  strong { font-size: 14px; text-transform: capitalize; }
+  p { margin-top: 8px; min-height: 24px; }
+</style>

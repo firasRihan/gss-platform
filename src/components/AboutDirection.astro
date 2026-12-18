@@ -1,13 +1,16 @@
 ---
+import { entryPhoto, type Entry } from '../content/site';
 interface Props {
+  entry: Entry;
   sections: { text: string[]; sectionIndex: number }[];
 }
 
-const { sections } = Astro.props;
+const { sections, entry } = Astro.props;
+const image = entryPhoto('about', entry, 'direction', '/assets/projects/saida.webp', 'Public park on the restored Saida dumpsite');
 ---
 
 <section class="section about-direction" aria-label="Company direction">
-  <img src="/assets/projects/saida.webp" alt="Public park on the restored Saida dumpsite" loading="lazy" decoding="async" />
+  <img {...image} data-gss-image="direction" loading="lazy" decoding="async" />
   <ul class="direction-diagram" role="list">
     {sections.map(({ text: [heading, ...paragraphs], sectionIndex }, i) => <li>
       <svg viewBox="0 0 48 48" aria-hidden="true">

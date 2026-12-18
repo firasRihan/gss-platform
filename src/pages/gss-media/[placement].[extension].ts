@@ -5,18 +5,24 @@ const maxBytes = 12 * 1024 * 1024;
 
 export async function getStaticPaths() {
   const content = await getContent();
-  return Object.entries(content).flatMap(([key, entry]) => imageSlots.flatMap(slot => {
-    const image = entry.images?.[slot];
+  return Object.entries(content).flatMap(([key, entry]) => [
+    ...imageSlots.map(slot => ({ slot, image: entry.images?.[slot] })),
+    ...(entry.certifications ?? []).map(({ image }, index) => ({ slot: 'certificate-' + index, image })),
+    ...(entry.gallery ?? []).map(image => ({ slot: 'gallery-' + image.id, image })),
+  ].flatMap(({ slot, image }) => {
     return image ? [{ params: { placement: `${key}-${slot}`, extension: imageExtensions[image.mime] }, props: { image } }] : [];
   }));
 }
 
 export const GET: APIRoute = async ({ props, params }) => {
-  const match = /^(?<key>[a-z0-9]+(?:-[a-z0-9]+)*)-(?<slot>main|detail)$/.exec(params.placement ?? '');
+  const match = /^(?<key>[a-z0-9]+(?:-[a-z0-9]+)*)-(?<slot>main|detail|direction|sorting|materials|(?:gallery|certificate)-[0-9]+)$/.exec(params.placement ?? '');
   if (!match?.groups) return new Response(null, { status: 404 });
   const { key, slot } = match.groups;
-  const image: CmsImage | undefined = import.meta.env.DEV
-    ? (await getContent())[key]?.images?.[slot as (typeof imageSlots)[number]]
+  const entry = import.meta.env.DEV ? (await getContent())[key] : undefined;
+  const image: CmsImage | undefined = entry
+    ? slot.startsWith('certificate-') ? entry.certifications?.[Number(slot.slice(12))]?.image
+      : slot.startsWith('gallery-') ? entry.gallery?.find(item => 'gallery-' + item.id === slot)
+      : entry.images?.[slot as (typeof imageSlots)[number]]
     : props.image;
   if (!image || imageExtensions[image.mime] !== params.extension) return new Response(null, { status: 404 });
   const response = await fetch(image.url, {

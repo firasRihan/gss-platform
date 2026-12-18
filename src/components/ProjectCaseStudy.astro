@@ -1,7 +1,9 @@
 ---
+import SupportingGallery from './SupportingGallery.astro';
+import AdditionalText from './AdditionalText.astro';
 import ProjectMetric from './ProjectMetric.astro';
 import { projectDetails } from '../content/project-details';
-import { archivalPhotoSizes, archivalProjectPhotos, entryPhoto, isReconstruction, projectImage, projectPath, projects, type Entry, type WebsiteProject } from '../content/site';
+import { archivalPhotoSizes, archivalProjectPhotos, editedMetric, entryPhoto, isReconstruction, projectImage, projectPath, projects, type Entry, type WebsiteProject } from '../content/site';
 
 interface Props {
   project: WebsiteProject;
@@ -13,25 +15,35 @@ const { project, entry, content } = Astro.props;
 const { figures = [], photo, related = [] } = projectDetails[project.key as keyof typeof projectDetails] ?? {};
 const editor = !!process.env.GSS_EDITOR_ORIGIN;
 const editorPlaceholders = editor && project.managed;
-const metrics = project.metric ? [project.metric, ...figures] : figures;
+const metrics = (project.metric ? [project.metric, ...figures] : figures).map((metric, index) => editedMetric(metric, entry, index));
+const fields: Record<string, string> = Object.fromEntries(metrics.flatMap((metric, index) => [
+  ['figure-' + index + '-value', 'value' in metric ? String(metric.value) : metric.label],
+  ...('value' in metric ? [['figure-' + index + '-unit', metric.unit]] : []),
+  ['figure-' + index + '-qualifier', metric.qualifier],
+]));
+fields['card-link'] = 'View case study';
+fields['feature-link'] = project.key === 'saida' ? 'Read the Saida case study' : 'Read the case study';
+if (project.key === 'saida') fields['park-caption'] = 'Public park';
 const customFigures = entry.figures ?? [];
 const mainPhoto = entryPhoto(project.key, entry, 'main', project.managed ? '' : projectImage(project.key), project.alt);
 const supportingPhoto = entryPhoto(project.key, entry, 'detail', photo ? projectImage(photo.key) : '', photo?.alt ?? '');
 const archive = !entry.images?.main && !isReconstruction(mainPhoto.src) ? archivalProjectPhotos[project.key] : undefined;
 const compactDetail = !entry.images?.detail && !isReconstruction(supportingPhoto.src) && photo && photo.width < 400;
+const gallery = (entry.gallery ?? []).filter(image => image.id !== entry.images?.detail?.id)
+  .map(image => ({ ...image, caption: entry.copy?.['gallery-' + image.id] ?? image.alt }));
 const supportingCaption = entry.supportingCaption ?? (project.managed ? '' : entry.images?.detail?.alt ?? photo?.caption ?? '');
 const relatedProjects = related.map(key => projects.find(project => project.key === key)!);
 ---
 
 <section class:list={['page-intro', 'interior-hero', 'case-intro', { 'has-photo': mainPhoto.src }]}>
   <div class="page-copy" data-enter>
-    <a class="back-link" href="/projects/#portfolio">All projects</a>
+    <a class="back-link" href="/projects/#portfolio" data-gss-text="copy:back">{entry.copy?.["back"] ?? "All projects"}</a>
     <h1 data-gss-text="title" data-gss-value={entry.title} data-gss-placeholder="Project title">{entry.title || 'Project title'}</h1>
     <p data-gss-text="summary" data-gss-value={entry.summary} data-gss-placeholder="Add a short project summary.">{entry.summary || 'Add a short project summary.'}</p>
   </div>
   {archive ? <figure class="case-photo case-photo-archive case-photo-hero">
     <img width={archive.width} height={archive.height} {...mainPhoto} sizes={archivalPhotoSizes} data-gss-image="main" fetchpriority="high" />
-    <figcaption data-gss-caption="main">{archive.caption}</figcaption>
+    <figcaption data-gss-text="copy:archive-caption">{entry.copy?.['archive-caption'] ?? archive.caption}</figcaption>
   </figure> : mainPhoto.src ? <div class="corner-frame interior-frame">
     <img class="page-photo" {...mainPhoto} data-gss-image="main" fetchpriority="high" />
   </div> : editorPlaceholders && <div class="case-photo-placeholder" data-gss-add-photo="main">
@@ -43,12 +55,12 @@ const relatedProjects = related.map(key => projects.find(project => project.key 
 <section class="case-facts" aria-label="Project at a glance">
   <dl>
     <div>
-      <dt>Location</dt>
-      <dd data-gss-text={project.managed ? 'location' : undefined} data-gss-value={project.location} data-gss-placeholder="Add location">{project.location || 'Add location'}</dd>
+      <dt data-gss-text="copy:location-label">{entry.copy?.["location-label"] ?? "Location"}</dt>
+      <dd data-gss-text={project.managed ? 'location' : 'copy:location'} data-gss-value={project.location} data-gss-placeholder="Add location">{project.location || 'Add location'}</dd>
     </div>
     <div>
-      <dt>Scope</dt>
-      <dd data-gss-text={project.managed ? 'scope' : undefined} data-gss-value={project.type} data-gss-placeholder="Add scope">{project.type || 'Add scope'}</dd>
+      <dt data-gss-text="copy:scope-label">{entry.copy?.["scope-label"] ?? "Scope"}</dt>
+      <dd data-gss-text={project.managed ? 'scope' : 'copy:scope'} data-gss-value={project.type} data-gss-placeholder="Add scope">{project.type || 'Add scope'}</dd>
     </div>
   </dl>
   {(metrics.length > 0 || customFigures.length > 0 || editor) &&
@@ -78,8 +90,8 @@ const relatedProjects = related.map(key => projects.find(project => project.key 
     </div>}
 </section>
 
-{(entry.sections.length > 0 || supportingPhoto.src || editor) &&
-<section class:list={['case-details', { 'case-details-editor-empty': !entry.sections.length && !supportingPhoto.src }]} aria-label="Case study">
+{(entry.sections.length > 0 || supportingPhoto.src || gallery.length || editor) &&
+<section class:list={['case-details', { 'case-details-editor-empty': !entry.sections.length && !supportingPhoto.src && !gallery.length }]} aria-label="Case study">
   {(entry.sections.length > 0 || editor) &&
     <div class="case-text-flow" data-gss-editor-only={!entry.sections.length ? '' : undefined}>
       <div class="case-text" data-gss-sections>
@@ -95,7 +107,9 @@ const relatedProjects = related.map(key => projects.find(project => project.key 
       </div>
       {editor && <button type="button" class="case-editor-action" data-gss-editor-only data-gss-section-add>Add text section</button>}
     </div>}
-  {(supportingPhoto.src || editor) && <figure class:list={['case-photo', { 'case-photo-archive': compactDetail }]} data-gss-editor-only={!supportingPhoto.src ? '' : undefined}>
+  {(supportingPhoto.src || gallery.length > 0 || editor) &&
+    <SupportingGallery projectKey={project.key} images={gallery} hasPhoto={!!supportingPhoto.src} editor={editor}>
+    {(supportingPhoto.src || editor) && <figure class:list={['case-photo', { 'case-photo-archive': compactDetail && !gallery.length }]} data-gss-editor-only={!supportingPhoto.src ? '' : undefined}>
     {supportingPhoto.src
       ? <img width={photo?.width} height={photo?.height} {...supportingPhoto} sizes={compactDetail ? archivalPhotoSizes : supportingPhoto.sizes} data-gss-image="detail" loading="lazy" />
       : <div class="case-photo-placeholder" data-gss-add-photo="detail"><span>Add supporting photo</span><img alt="" hidden /></div>}
@@ -106,16 +120,17 @@ const relatedProjects = related.map(key => projects.find(project => project.key 
       data-gss-editor-only={!supportingCaption ? '' : undefined}
     >{supportingCaption || 'Add photo caption'}</figcaption>}
   </figure>}
+  </SupportingGallery>}
 </section>}
 
 {relatedProjects.length > 0 && <section class="case-related" aria-labelledby="case-related-title">
-  <h2 id="case-related-title">Related projects</h2>
+  <h2 id="case-related-title" data-gss-text="copy:related">{entry.copy?.["related"] ?? "Related projects"}</h2>
   <ul>
     {relatedProjects.map(relatedProject => {
       const relatedEntry = content[relatedProject.key];
       const relatedPhoto = entryPhoto(relatedProject.key, relatedEntry, 'main', projectImage(relatedProject.key), '');
       return <li>
-        <a href={projectPath(relatedProject.key)}>
+        <a href={projectPath(relatedProject.key)} data-gss-source={projectPath(relatedProject.key)}>
           <div class="case-related-image">
             <img {...relatedPhoto} alt="" loading="lazy" decoding="async" />
           </div>
@@ -125,6 +140,8 @@ const relatedProjects = related.map(key => projects.find(project => project.key 
     })}
   </ul>
 </section>}
+
+<AdditionalText entry={entry} fields={fields} />
 
 <style>
   [data-gss-editor-only] { display: none; }
@@ -245,7 +262,6 @@ const relatedProjects = related.map(key => projects.find(project => project.key 
   .case-body :global(a) { color: var(--gss-teal); text-decoration: underline; text-underline-offset: .18em; }
   .case-body :global(ul), .case-body :global(ol) { padding-inline-start: 1.5em; margin-block: .4em; }
   .case-photo { margin: 0; min-width: 0; }
-  .case-details > .case-photo:only-child { grid-column: 1 / -1; justify-self: center; }
   .case-photo img { display: block; width: 100%; height: auto; }
   .case-photo figcaption {
     background: #dce9df;

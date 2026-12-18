@@ -43,13 +43,16 @@ function gss_project_rich_text( string $html ): string {
 	$html = wp_kses( $html, array(
 		'a' => array( 'href' => true ), 'strong' => array(), 'b' => array(),
 		'em' => array(), 'i' => array(), 'u' => array(), 's' => array(), 'br' => array(),
-		'span' => array( 'data-gss-color' => true, 'data-gss-size' => true ),
+		'span' => array( 'data-gss-color' => true, 'data-gss-size' => true, 'data-gss-font' => true ),
 		'p' => array(), 'div' => array(), 'ul' => array(), 'ol' => array(), 'li' => array(),
 	), array( 'http', 'https', 'mailto' ) );
 	$tags = new WP_HTML_Tag_Processor( $html );
 	while ( $tags->next_tag( 'SPAN' ) ) {
 		if ( ! in_array( $tags->get_attribute( 'data-gss-color' ), array( '#223229', '#075b5e', '#1d4c41', '#52665b', '#97d664' ), true ) ) {
 			$tags->remove_attribute( 'data-gss-color' );
+		}
+		if ( ! in_array( $tags->get_attribute( 'data-gss-font' ), array( 'Murecho', 'Arial', 'Georgia', 'Verdana', 'Tahoma', 'Times New Roman', 'Courier New' ), true ) ) {
+			$tags->remove_attribute( 'data-gss-font' );
 		}
 		if ( ! in_array( $tags->get_attribute( 'data-gss-size' ), array( '1', '2', '3', '4', '5', '6' ), true ) ) {
 			$tags->remove_attribute( 'data-gss-size' );
@@ -96,7 +99,7 @@ function gss_content_entry( WP_Post $post, bool $strict = true ) {
 		return $sections;
 	}
 	$images = array();
-	foreach ( array( 'main', 'detail' ) as $slot ) {
+	foreach ( array( 'main', 'detail', 'materials', 'direction', 'sorting' ) as $slot ) {
 		$id = (int) get_post_meta( $post->ID, "_gss_image_$slot", true );
 		if ( $id ) {
 			$image = gss_content_image( $id );
@@ -109,6 +112,7 @@ function gss_content_entry( WP_Post $post, bool $strict = true ) {
 		}
 	}
 	$entry = array(
+		'copy'     => (object) ( get_post_meta( $post->ID, '_gss_copy', true ) ?: array() ),
 		'title'    => gss_content_text( $post->post_title ),
 		'summary'  => gss_content_text( $post->post_excerpt ),
 		'sections' => $sections,
@@ -129,7 +133,38 @@ function gss_content_entry( WP_Post $post, bool $strict = true ) {
 		&& in_array( $entry['title'], array( 'Sustainability', 'Sustainability in practice' ), true ) ) {
 		$entry['title'] = 'ESG';
 	}
+	if ( 'gss_page' === $post->post_type && 'sustainability' === $post->post_name ) {
+		$entry['certifications'] = array();
+		foreach ( get_post_meta( $post->ID, '_gss_certifications', true ) ?: array() as $certificate ) {
+			if ( ! empty( $certificate['image'] ) ) {
+				$certificate['image'] = gss_content_image( $certificate['image'] );
+				if ( ! $certificate['image'] && $strict ) {
+					return new WP_Error( 'gss_certificate', 'Replace the missing certificate scan.', array( 'status' => 422 ) );
+				}
+			}
+			$entry['certifications'][] = $certificate;
+		}
+	}
 	if ( $project_entry ) {
+		$locations = get_post_meta( $post->ID, '_gss_locations', true );
+		if ( ! is_array( $locations ) ) {
+			static $defaults;
+			$file = __DIR__ . '/gss-locations.json';
+			$defaults ??= is_readable( $file ) ? json_decode( file_get_contents( $file ), true ) : array();
+			$locations = $defaults[ $post->post_name ] ?? null;
+		}
+		if ( null !== $locations || ! $strict ) {
+			$entry['locations'] = $locations ?? array();
+		}
+		$entry['gallery'] = array();
+		foreach ( get_post_meta( $post->ID, '_gss_gallery', true ) ?: array() as $id ) {
+			$image = gss_content_image( $id );
+			if ( $image ) {
+				$entry['gallery'][] = $image;
+			} elseif ( $strict ) {
+				return new WP_Error( 'gss_gallery', 'Replace the unavailable gallery image.', array( 'status' => 422 ) );
+			}
+		}
 		$entry['richSections'] = $rich;
 		$project = get_post_meta( $post->ID, '_gss_project_details', true );
 		if ( is_array( $project ) ) {

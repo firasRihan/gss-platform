@@ -1,4 +1,5 @@
 ---
+import AdditionalText from '../components/AdditionalText.astro';
 import Site from '../layouts/Site.astro';
 import { entryPhoto, getContent } from '../content/site';
 import '../styles/showcase.css';
@@ -7,16 +8,29 @@ import '../styles/contact.css';
 
 const { careers } = await getContent();
 const jobs = careers.jobs?.filter(job => job.open) ?? [];
-const accepting = process.env.GSS_ACCEPT_APPLICATIONS === '1';
+const accepting = process.env.GSS_ACCEPT_APPLICATIONS !== '0';
 const photo = entryPhoto('careers', careers, 'main', '/assets/projects/operations-team.webp', 'GSS operations team inside a waste treatment facility');
 const preview = !Astro.site && !(import.meta.env.DEV && process.env.GSS_LOCAL_CONTACT_KEY && !process.env.GSS_EDITOR_ORIGIN);
+const defaults = {
+  "general": "General application",
+  "job-link": "Apply for this role",
+  "cv-error": "Choose a PDF file up to 2 MB.",
+  "sending": "Sending your application…",
+  "received": "Application received. Thank you for sending your CV.",
+  "job-closed": "This position has closed. Choose another position or a general application.",
+  "busy": "Too many attempts. Please wait a few minutes and try again.",
+  "validation": "Check your details and attach a valid PDF up to 2 MB.",
+  "error": "We could not confirm receipt. Please try again.",
+  "connection": "We could not confirm receipt. Check your connection and try again."
+};
+const messages = Object.fromEntries(Object.entries(defaults).map(([key, text]) => [key, careers.copy?.[key] ?? text]));
 ---
 <Site title={careers.title} description={careers.summary} image={photo.src}>
-  <section class="page-intro interior-hero has-photo">
+  <section data-form-messages={JSON.stringify(messages)} class="page-intro interior-hero has-photo">
     <div class="page-copy">
       <h1 data-gss-text="title">{careers.title}</h1>
       <p data-gss-text="summary">{careers.summary}</p>
-      <a class="inline-link" href={jobs.length || !accepting ? '#openings' : '#apply'}>{!accepting ? 'View positions' : jobs.length ? 'View openings and apply' : 'Send your CV'}</a>
+      <a class="inline-link" href={jobs.length || !accepting ? '#openings' : '#apply'} data-gss-text="copy:careers-link">{careers.copy?.['careers-link'] ?? (!accepting ? 'View positions' : jobs.length ? 'View openings and apply' : 'Send your CV')}</a>
     </div>
     <div class="corner-frame interior-frame">
       <img class="page-photo" {...photo} data-gss-image="main" fetchpriority="high" />
@@ -25,41 +39,42 @@ const preview = !Astro.site && !(import.meta.env.DEV && process.env.GSS_LOCAL_CO
 
   <section class="section recruitment" id="openings" aria-labelledby="openings-title">
     <div class="vacancies">
-      <h2 id="openings-title">Open positions</h2>
-      <p id="no-openings" hidden={jobs.length > 0}>There are no open positions right now.{accepting && ' Send a general application so we can consider you for future roles.'}</p>
+      <h2 id="openings-title" data-gss-text="copy:openings">{careers.copy?.["openings"] ?? "Open positions"}</h2>
+      <p id="no-openings" hidden={jobs.length > 0} data-gss-text="copy:no-jobs">{careers.copy?.['no-jobs'] ?? ('There are no open positions right now.' + (accepting ? ' Send a general application so we can consider you for future roles.' : ''))}</p>
       <div id="positions">
         {jobs.map(job => <details>
           <summary><strong>{job.title}</strong><span>{job.location}</span></summary>
           <p>{job.description}</p>
-          {accepting && <a class="inline-link" data-job={job.id} href="#apply">Apply for this role</a>}
+          {accepting && <a class="inline-link" data-job={job.id} href="#apply">{messages['job-link']}</a>}
         </details>)}
       </div>
     </div>
-    {!accepting ? <div class="vacancies"><h2>Applications</h2><p>We’re currently not accepting CVs. Check back here for updates.</p></div> :
+    {!accepting ? <div class="vacancies"><h2 data-gss-text="copy:closed-title">{careers.copy?.["closed-title"] ?? "Applications"}</h2><p data-gss-text="copy:closed">{careers.copy?.["closed"] ?? "We’re currently not accepting CVs. Check back here for updates."}</p></div> :
     <form id="apply" class="contact-form" action="/api/applications/" method="post" enctype="multipart/form-data"
       aria-labelledby="apply-title" data-preview={preview ? 'true' : undefined}>
-      <h2 id="apply-title">Send your CV</h2>
+      <h2 id="apply-title" data-gss-text="copy:apply-title">{careers.copy?.["apply-title"] ?? "Send your CV"}</h2>
       <div class="contact-fields">
-        <label>Position
+        <label><span class="editable-label" data-gss-text="copy:position">{careers.copy?.["position"] ?? "Position"}</span>
           <select name="position" required>
-            <option value="general">General application</option>
+            <option value="general">{messages.general}</option>
             {jobs.map(job => <option value={job.id}>{job.title} · {job.location}</option>)}
           </select>
         </label>
-        <label>Full name<input name="name" autocomplete="name" required maxlength="120" pattern=".*\S.*" /></label>
-        <label>Email address<input name="email" type="email" autocomplete="email" required maxlength="254" /></label>
-        <label>CV <span id="cv-hint">PDF only, up to 2 MB</span>
+        <label><span class="editable-label" data-gss-text="copy:name">{careers.copy?.["name"] ?? "Full name"}</span><input name="name" autocomplete="name" required maxlength="120" pattern=".*\S.*" /></label>
+        <label><span class="editable-label" data-gss-text="copy:address">{careers.copy?.["address"] ?? "Email address"}</span><input name="email" type="email" autocomplete="email" required maxlength="254" /></label>
+        <label><span class="editable-label" data-gss-text="copy:cv">{careers.copy?.["cv"] ?? "CV"}</span><span id="cv-hint" data-gss-text="copy:file-help">{careers.copy?.["file-help"] ?? "PDF only, up to 2 MB"}</span>
           <input name="cv" type="file" accept=".pdf,application/pdf" required aria-describedby="cv-hint" />
         </label>
       </div>
       <input type="text" name="website" hidden tabindex="-1" autocomplete="off" />
-      <p class="form-privacy">GSS will use your CV and contact details to assess your application and contact you about relevant roles.</p>
+      <p class="form-privacy" data-gss-text="copy:privacy">{careers.copy?.["privacy"] ?? "GSS will use your CV and contact details to assess your application and contact you about relevant roles."}</p>
       {preview && <p class="form-preview">Preview only. Applications can be sent on the connected site.</p>}
-      <button class="button" type="submit" disabled>Send application</button>
+      <button class="button" type="submit" disabled><span data-gss-text="copy:submit">{careers.copy?.submit ?? 'Send application'}</span></button>
       <noscript>Please enable JavaScript to send your application.</noscript>
       <p class="form-status" role="status"></p>
     </form>}
   </section>
+  <AdditionalText entry={careers} fields={defaults} />
 </Site>
 
 <style>
@@ -101,6 +116,7 @@ const preview = !Astro.site && !(import.meta.env.DEV && process.env.GSS_LOCAL_CO
 
 <script>
   import type { Job } from '../content/site';
+  const messages: Record<string, string> = JSON.parse(document.querySelector<HTMLElement>('[data-form-messages]')!.dataset.formMessages!);
   const form = document.querySelector<HTMLFormElement>('#apply');
   const select = form?.querySelector('select');
   const list = document.querySelector<HTMLElement>('#positions')!;
@@ -124,7 +140,7 @@ const preview = !Astro.site && !(import.meta.env.DEV && process.env.GSS_LOCAL_CO
       link.className = 'inline-link';
       link.href = '#apply';
       link.dataset.job = job.id;
-      link.textContent = 'Apply for this role';
+      link.textContent = messages['job-link'];
       summary.append(title, location);
       details.append(summary, description);
       if (form) details.append(link);
@@ -154,7 +170,7 @@ const preview = !Astro.site && !(import.meta.env.DEV && process.env.GSS_LOCAL_CO
     file.addEventListener('change', () => {
       const cv = file.files?.[0];
       file.setCustomValidity(cv && (!/\.pdf$/i.test(cv.name) || !cv.size || cv.size > 2097152)
-        ? 'Choose a PDF file up to 2 MB.' : '');
+        ? messages['cv-error'] : '');
       if (!file.validity.valid) file.reportValidity();
     });
     submit.disabled = !!form.dataset.preview;
@@ -165,7 +181,7 @@ const preview = !Astro.site && !(import.meta.env.DEV && process.env.GSS_LOCAL_CO
       const fields = form.querySelectorAll('input, select, button');
       fields.forEach(field => field.setAttribute('disabled', ''));
       status.dataset.state = 'pending';
-      status.textContent = 'Sending your application…';
+      status.textContent = messages['sending'];
       try {
         requestId ||= crypto.randomUUID();
         data.set('request_id', requestId);
@@ -176,17 +192,17 @@ const preview = !Astro.site && !(import.meta.env.DEV && process.env.GSS_LOCAL_CO
           form.reset();
           requestId = '';
           status.dataset.state = 'success';
-          status.textContent = 'Application received. Thank you for sending your CV.';
+          status.textContent = messages['received'];
         } else {
           status.dataset.state = 'error';
-          status.textContent = response.status === 410 ? 'This position has closed. Choose another position or a general application.'
-            : response.status === 429 ? 'Too many attempts. Please wait a few minutes and try again.'
-            : [400, 413, 422].includes(response.status) ? 'Check your details and attach a valid PDF up to 2 MB.'
-            : 'We could not confirm receipt. Please try again.';
+          status.textContent = response.status === 410 ? messages['job-closed']
+            : response.status === 429 ? messages['busy']
+            : [400, 413, 422].includes(response.status) ? messages['validation']
+            : messages['error'];
         }
       } catch {
         status.dataset.state = 'error';
-        status.textContent = 'We could not confirm receipt. Check your connection and try again.';
+        status.textContent = messages['connection'];
       } finally {
         fields.forEach(field => field.removeAttribute('disabled'));
       }

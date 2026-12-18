@@ -1,0 +1,51 @@
+{
+  "saida": [
+    {
+      "label": "Saida, Lebanon",
+      "latitude": 33.56,
+      "longitude": 35.37
+    }
+  ],
+  "al-ghadir": [
+    {
+      "label": "Ghadir, Lebanon",
+      "latitude": 33.82,
+      "longitude": 35.5
+    }
+  ],
+  "beirut-mount-lebanon": [
+    {
+      "label": "Beirut and Mount Lebanon, Lebanon",
+      "latitude": 33.89,
+      "longitude": 35.5
+    }
+  ],
+  "amroussieh": [
+    {
+      "label": "Amroussieh, Lebanon",
+      "latitude": 33.81,
+      "longitude": 35.52
+    }
+  ],
+  "coral": [
+    {
+      "label": "Beirut, Lebanon",
+      "latitude": 33.89,
+      "longitude": 35.5
+    }
+  ],
+  "baalbek": [
+    {
+      "label": "Baalbek, Lebanon",
+      "latitude": 34.01,
+      "longitude": 36.21
+    }
+  ],
+  "ghadir-composting": [
+    {
+      "label": "Ghadir, Lebanon",
+      "latitude": 33.82,
+      "longitude": 35.5
+    }
+  ]
+}

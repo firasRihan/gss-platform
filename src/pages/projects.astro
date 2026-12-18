@@ -1,15 +1,17 @@
 ---
+import AdditionalText from '../components/AdditionalText.astro';
+import ProjectMap from '../components/ProjectMap.astro';
 import Site from '../layouts/Site.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import ProjectMetric from '../components/ProjectMetric.astro';
 import TerrainSeam from '../components/TerrainSeam.astro';
 import '../styles/showcase.css';
-import { entryPhoto, getContent, getProjects, projects, projectImage, projectPath, type ProjectCategory } from '../content/site';
+import { entryPhoto, getContent, getProjects, projectImage, projectPath, type ProjectCategory } from '../content/site';
 
 const content = await getContent();
 const page = content.projects;
 const projectList = getProjects(content);
-const spotlight = projects.find(({ key }) => key === 'beirut-mount-lebanon')!;
+const spotlight = projectList.find(({ key }) => key === 'beirut-mount-lebanon')!;
 const projectPhoto = entryPhoto(spotlight.key, content[spotlight.key], 'main', projectImage(spotlight.key), spotlight.alt);
 const spotlightPhoto = page.images?.main ? entryPhoto('projects', page, 'main', projectPhoto.src, projectPhoto.alt) : projectPhoto;
 const groups = [
@@ -35,7 +37,7 @@ const visibleGroups = groups.filter(({ key }) => key !== 'other' || projectList.
     <div class="page-copy" data-enter>
       <h1 data-gss-text="title">{page.title}</h1>
       <p data-gss-text="summary">{page.summary}</p>
-      <a class="button" href="#portfolio">Browse projects</a>
+      <a class="button" href="#portfolio" data-gss-text="copy:browse">{page.copy?.["browse"] ?? "Browse projects"}</a>
     </div>
     <a class="portfolio-spotlight" href={projectPath(spotlight.key)} aria-labelledby="spotlight-title">
       <div class="corner-frame">
@@ -43,7 +45,7 @@ const visibleGroups = groups.filter(({ key }) => key !== 'other' || projectList.
           <img width="674" height="374" {...spotlightPhoto} data-gss-image="main" fetchpriority="high" />
         </div>
       </div>
-      <div class="portfolio-spotlight-copy">
+      <div class="portfolio-spotlight-copy" data-gss-source={projectPath(spotlight.key)}>
         <div>
           <p class="case-location">{spotlight.type}</p>
           <h2 id="spotlight-title">{content[spotlight.key].title}</h2>
@@ -56,15 +58,15 @@ const visibleGroups = groups.filter(({ key }) => key !== 'other' || projectList.
 
   <section class="section portfolio-library" id="portfolio">
     <div class="showcase-heading">
-      <h2>Project portfolio</h2>
-      <span class="portfolio-count" role="status">{projectList.length} projects</span>
+      <h2 data-gss-text="copy:portfolio">{page.copy?.["portfolio"] ?? "Project portfolio"}</h2>
+      <span class="portfolio-count" role="status" data-one={page.copy?.singular ?? 'project'} data-many={page.copy?.plural ?? 'projects'}>{projectList.length} {page.copy?.plural ?? 'projects'}</span>
     </div>
     {page.sections.length > 0 && <div class="portfolio-notes">
       {page.sections.map(([heading, ...paragraphs], index) => <article><h3 data-gss-text={`section:${index}:0`}>{heading}</h3>{paragraphs.map((paragraph, part) => <p data-gss-text={`section:${index}:${part + 1}`}>{paragraph}</p>)}</article>)}
     </div>}
     <div class="portfolio-filters" aria-label="Filter by type of work" role="group" hidden>
-      <button type="button" data-filter="all" aria-controls="project-results" aria-pressed="true">All projects</button>
-      {visibleGroups.map(group => <button type="button" data-filter={group.key} aria-controls="project-results" aria-pressed="false">{group.title}</button>)}
+      <button type="button" data-filter="all" aria-controls="project-results" aria-pressed="true" data-gss-text="copy:all">{page.copy?.["all"] ?? "All projects"}</button>
+      {visibleGroups.map(group => <button type="button" data-filter={group.key} aria-controls="project-results" aria-pressed="false" data-gss-text={'copy:filter-' + group.key}>{page.copy?.['filter-' + group.key] ?? group.title}</button>)}
     </div>
     <div class="case-grid portfolio-grid" id="project-results">
       {projectList.map(project => <ProjectCard
@@ -75,6 +77,8 @@ const visibleGroups = groups.filter(({ key }) => key !== 'other' || projectList.
       />)}
     </div>
   </section>
+  <ProjectMap content={content} />
+  <AdditionalText entry={page} fields={{ singular: 'project', plural: 'projects', 'beirut-area': 'Beirut area' }} />
 </Site>
 
 <script>
@@ -112,7 +116,7 @@ const visibleGroups = groups.filter(({ key }) => key !== 'other' || projectList.
       });
       buttons.forEach(option => option.setAttribute('aria-pressed', String(option === button)));
       results.classList.toggle('is-filtered', filter !== 'all');
-      count.textContent = `${visible} ${visible === 1 ? 'project' : 'projects'}`;
+      count.textContent = `${visible} ${visible === 1 ? count.dataset.one : count.dataset.many}`;
     }));
   }
 </script>

@@ -118,6 +118,184 @@ document.addEventListener('DOMContentLoaded', () => {
 	let connected = false;
 	let photoPicker = null;
 
+	const collections = editor.querySelectorAll('[data-collection]');
+	const dialog = editor.querySelector('#gss-collection');
+	const rows = dialog.querySelector('.gss-items');
+	const add = dialog.querySelector('#gss-item-add');
+	const descriptions = {
+		locations: ['Add location', 'Use decimal degrees. North and east are positive. Saving updates both maps on the next build. Remove all locations to hide the project from both maps.'],
+		certifications: ['Add certification', 'Enter the approved name and details visitors will see when they expand the certification.'],
+		gallery: ['Add photos', 'These photos follow the supporting photo on the page. Select several at once. Each needs alternative text.'],
+	};
+	let collection;
+	const rowImages = new WeakMap();
+	const scans = new WeakMap();
+	function certificateScan(row, image) {
+		const holder = document.createElement('div');
+		row.append(holder);
+		function render(scan) {
+			holder.replaceChildren();
+			scans.set(row, scan);
+			const choose = document.createElement('button');
+			choose.type = 'button';
+			choose.className = 'button';
+			choose.textContent = scan ? 'Replace A4 scan' : 'Add A4 scan';
+			choose.onclick = () => {
+				if (!window.wp?.media) return;
+				const picker = wp.media({ title: 'A4 certificate in portrait or landscape', library: { type: 'image' }, multiple: false });
+				dialog.close();
+				picker.on('close', () => { if (!dialog.open) dialog.showModal(); });
+				picker.on('select', () => {
+					const image = picker.state().get('selection').first().toJSON();
+					if (!image.alt?.trim() || !['image/jpeg','image/png','image/webp'].includes(image.mime)) {
+						window.alert('Choose a JPEG, PNG or WebP scan with alternative text.');
+						return;
+					}
+					render(image);
+				});
+				picker.open();
+			};
+			holder.append(choose);
+			if (!scan) return;
+			const thumbnail = document.createElement('img');
+			thumbnail.src = scan.url;
+			thumbnail.alt = scan.alt;
+			const remove = document.createElement('button');
+			remove.type = 'button';
+			remove.className = 'button';
+			remove.textContent = 'Remove scan';
+			remove.onclick = () => render(null);
+			holder.prepend(thumbnail);
+			holder.append(remove);
+		}
+		render(image);
+	}
+	const updateLimit = () => { add.disabled = rows.childElementCount >= (collection === 'gallery' ? 20 : 100); };
+
+	function appendItem(item) {
+		const row = document.createElement('fieldset');
+		function field(name, text, max) {
+			const label = document.createElement('label');
+			label.textContent = text;
+			const input = document.createElement(name === 'description' ? 'textarea' : 'input');
+			input.name = name;
+			input.required = true;
+			input.value = item[name] ?? '';
+			if (max) {
+				input.type = 'number';
+				input.min = -max;
+				input.max = max;
+				input.step = 'any';
+			} else {
+				input.maxLength = name === 'description' ? 5000 : 200;
+				if (name === 'description') input.rows = 5;
+			}
+			label.append(input);
+			row.append(label);
+		}
+		if (collection === 'locations') {
+			field('label', 'Location name');
+			field('latitude', 'Latitude', 90);
+			field('longitude', 'Longitude', 180);
+		} else if (collection === 'certifications') {
+			field('title', 'Certification name');
+			field('description', 'Details');
+			certificateScan(row, item.image);
+		} else {
+			const preview = document.createElement('img');
+			preview.src = item.url;
+			preview.alt = item.alt;
+			rowImages.set(row, item);
+			row.append(preview);
+			const label = document.createElement('label');
+			label.textContent = 'Photo caption';
+			const caption = document.createElement('input');
+			caption.name = 'caption';
+			caption.maxLength = 300;
+			caption.placeholder = item.alt;
+			caption.value = draft.copy?.['gallery-' + item.id] ?? '';
+			label.append(caption);
+			row.append(label);
+		}
+		const actions = document.createElement('div');
+		for (const label of ['Move up', 'Move down', 'Remove']) {
+			const button = document.createElement('button');
+			button.className = 'button';
+			button.type = 'button';
+			button.textContent = label;
+			button.onclick = () => {
+				if (label === 'Remove') {
+					row.remove();
+					updateLimit();
+					add.focus();
+					return;
+				}
+				if (label === 'Move up' && row.previousElementSibling) row.previousElementSibling.before(row);
+				if (label === 'Move down' && row.nextElementSibling) row.nextElementSibling.after(row);
+				button.focus();
+			};
+			actions.append(button);
+		}
+		row.append(actions);
+		rows.append(row);
+		updateLimit();
+		return row;
+	}
+
+	for (const button of collections) button.onclick = () => {
+		collection = button.dataset.collection;
+		dialog.querySelector('h2').textContent = button.textContent;
+		[add.textContent, dialog.querySelector('p').textContent] = descriptions[collection];
+		rows.replaceChildren();
+		draft[collection].forEach(appendItem);
+		updateLimit();
+		dialog.showModal();
+	};
+	add.onclick = () => {
+		if (collection !== 'gallery') {
+			appendItem({}).querySelector('input').focus();
+			return;
+		}
+		if (!window.wp?.media) return;
+		const picker = wp.media({ title: 'Add supporting photos', library: { type: 'image' }, multiple: 'add', button: { text: 'Add photos' } });
+		dialog.close();
+		picker.on('close', () => { if (!dialog.open) dialog.showModal(); });
+		picker.on('select', () => {
+			const selected = picker.state().get('selection').toJSON();
+			const used = new Set([draft.images.detail?.id, ...Array.from(rows.children, row => rowImages.get(row).id)]);
+			const photos = selected.filter(photo => !used.has(photo.id));
+			if (photos.length + rows.childElementCount > 20 || photos.some(photo => !photo.alt?.trim() || !['image/jpeg','image/png','image/webp'].includes(photo.mime))) {
+				window.alert('Use up to 20 JPEG, PNG or WebP photos with alternative text.');
+				return;
+			}
+			photos.forEach(({ id, url, mime, width, height, alt }) => appendItem({ id, url, mime, width, height, alt }));
+		});
+		picker.open();
+	};
+	dialog.querySelector('#gss-item-cancel').onclick = () => dialog.close();
+	dialog.querySelector('form').onsubmit = event => {
+		event.preventDefault();
+		draft[collection] = Array.from(rows.children, row => {
+			if (rowImages.has(row)) {
+				const photo = rowImages.get(row);
+				const caption = row.elements.caption.value.trim();
+				const key = 'gallery-' + photo.id;
+				draft.copy ??= {};
+				if (caption) draft.copy[key] = caption;
+				else delete draft.copy[key];
+				return photo;
+			}
+			const fields = Object.fromEntries(Array.from(row.querySelectorAll('[name]'), input =>
+				[input.name, input.type === 'number' ? input.valueAsNumber : input.value.trim()]));
+			if (scans.get(row)) fields.image = scans.get(row);
+			return fields;
+		});
+		dialog.close();
+		send();
+		controls();
+		report(collection === 'locations' ? 'Save changes to update both maps on the next build.' : 'Preview updated. Save changes to keep your edits.');
+	};
+
 	function report(message, error = false) {
 		status.textContent = message;
 		status.toggleAttribute('data-error', error);
@@ -133,6 +311,10 @@ document.addEventListener('DOMContentLoaded', () => {
 		if (manageJobs) {
 			manageJobs.hidden = !Array.isArray(draft?.jobs);
 			manageJobs.disabled = !connected || !!pending;
+		}
+		for (const button of collections) {
+			button.hidden = !Array.isArray(draft?.[button.dataset.collection]);
+			button.disabled = !!pending || !connected;
 		}
 		projectFields.hidden = !draft?.project;
 		category.disabled = !!pending;
@@ -181,7 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			report('Loading the website preview…');
 			if (option.value === 'new-project') {
 				createToken = crypto.randomUUID();
-				saved = { title: '', summary: '', sections: [], richSections: [], images: {}, figures: [], project: { location: '', scope: '', category: '' } };
+				saved = { title: '', summary: '', locations: [], gallery: [], sections: [], richSections: [], images: {}, figures: [], project: { location: '', scope: '', category: '' } };
 			} else {
 				pending = request();
 				controls();
@@ -206,7 +388,8 @@ document.addEventListener('DOMContentLoaded', () => {
 	function choosePhoto(slot) {
 		if (photoPicker || !window.wp?.media) return;
 		const editing = draft;
-		const picker = wp.media({ title: 'Replace site photo', button: { text: 'Use this photo' }, multiple: false, library: { type: 'image' } });
+		const multi = slot === 'detail' && Array.isArray(draft.gallery);
+		const picker = wp.media({ title: multi ? 'Choose supporting photos' : 'Replace site photo', button: { text: multi ? 'Use photos' : 'Use this photo' }, multiple: multi ? 'add' : false, library: { type: 'image' } });
 		photoPicker = picker;
 		picker.on('select', async () => {
 			if (editing !== draft || pending) return;
@@ -223,6 +406,20 @@ document.addEventListener('DOMContentLoaded', () => {
 			if (!image.alt?.trim() || !['image/jpeg', 'image/png', 'image/webp'].includes(image.mime)) {
 				report('Use a JPEG, PNG or WebP photo with alternative text. You can add alt text in the Media Library.', true);
 				return;
+			}
+			if (multi) {
+				const extras = picker.state().get('selection').toJSON().slice(1);
+				const gallery = new Map(draft.gallery.map(item => [item.id, item]));
+				gallery.delete(image.id);
+				for (const item of extras) {
+					if (!item.alt?.trim() || !['image/jpeg', 'image/png', 'image/webp'].includes(item.mime)) {
+						report('Each supporting photo needs alternative text.', true);
+						return;
+					}
+					gallery.set(item.id, item);
+				}
+				if (gallery.size > 20) { report('Use up to 20 additional photos.', true); return; }
+				draft.gallery = [...gallery.values()];
 			}
 			draft.images[slot] = { id: image.id, alt: image.alt, url: image.url, mime: image.mime };
 			report('Unsaved changes');
@@ -245,6 +442,16 @@ document.addEventListener('DOMContentLoaded', () => {
 			send();
 		}
 		if (!connected || pending) return;
+		if (kind === 'gss:open-source') {
+			const target = Array.from(selector.options).find(item => item.dataset.path === event.data.path);
+			if (!target) {
+				report('The source page is unavailable or you lack permission to edit it.', true);
+				return;
+			}
+			selector.value = target.value;
+			openEntry();
+			return;
+		}
 		if (kind === 'gss:section-add') addTextSection();
 		if (kind === 'gss:section-remove') removeTextSection(event.data.index);
 		if (kind === 'gss:paragraph-add') addParagraph(event.data.index);
@@ -266,8 +473,14 @@ document.addEventListener('DOMContentLoaded', () => {
 			if (['value', 'unit', 'qualifier'].includes(field) && typeof value === 'string') figure[field] = value;
 			report('Unsaved changes');
 		}
-		if (kind === 'gss:photo' && ['main', 'detail'].includes(field)) choosePhoto(field);
+		if (kind === 'gss:photo' && ['main', 'detail', 'sorting', 'materials', 'direction'].includes(field)) choosePhoto(field);
 		if (kind === 'gss:text' && typeof value === 'string') {
+			if (typeof field === 'string' && /^copy:[a-z][a-z0-9_-]{0,119}$/i.test(field)) {
+				draft.copy ??= {};
+				const key = field.slice(5);
+				if (value.trim()) draft.copy[key] = value.trim();
+				else delete draft.copy[key];
+			}
 			if (draft.social && /^social:(linkedin|instagram|facebook)$/.test(field)) {
 				const network = field.slice(7);
 				if (value.trim()) draft.social[network] = value.trim();
@@ -355,7 +568,8 @@ document.addEventListener('DOMContentLoaded', () => {
 			const sections = draft.sections.filter(parts => parts.some(part => part.trim()));
 			const figures = draft.figures?.filter(figure => figure.value !== '' || figure.unit.trim() || figure.qualifier.trim());
 			const richSections = draft.richSections?.filter((_, index) => draft.sections[index].some(part => part.trim()));
-			pending = request({ ...draft, images, sections, figures, richSections, ...(creating ? { createToken } : {}), publish: publishProject });
+			const certifications = draft.certifications?.map(({ title, description, image }) => ({ title, description, image: image?.id }));
+			pending = request({ ...draft, certifications, gallery: draft.gallery?.map(image => image.id), images, sections, figures, richSections, ...(creating ? { createToken } : {}), publish: publishProject });
 			controls();
 			const result = await pending;
 			saved = creating ? result.entry : result;

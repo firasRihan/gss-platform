@@ -1,0 +1,72 @@
+---
+import AdditionalText from './AdditionalText.astro';
+import { imageExtensions, email, type Certification, type Entry } from '../content/site';
+interface Props { entry: Entry; address?: string; items: Certification[] }
+const { items, entry, address = email } = Astro.props;
+const scanUrl = (index: number, mime: string, id: number) =>
+  '/gss-media/sustainability-certificate-' + index + '.' + imageExtensions[mime] + (import.meta.env.DEV ? '/' : '') + '?v=' + id;
+---
+<section class="section certifications" aria-labelledby="cert-title">
+  <h2 id="cert-title" data-gss-text="copy:cert-title">{entry.copy?.["cert-title"] ?? "Certifications"}</h2>
+  <div>
+    <a class="inline-link" hidden={items.length > 0} href={'mailto:' + address + '?subject=GSS%20certifications'} data-gss-text="copy:cert-link">{entry.copy?.["cert-link"] ?? "Ask about our certifications"}</a>
+    <div id="cert-list">
+      {items.map((item, index) => <details>
+        <summary>{item.title}</summary>
+        <p>{item.description}</p>
+        {item.image && <a class="scan" href={scanUrl(index, item.image.mime, item.image.id)} target="_blank" rel="noopener">
+          <img class:list={{ landscape: item.image.width > item.image.height }} src={scanUrl(index, item.image.mime, item.image.id)}
+            loading="lazy" width={item.image.width} height={item.image.height} alt={item.image.alt} />
+          {entry.copy?.['certificate-link'] ?? 'Open full-size certificate'} ↗
+        </a>}
+      </details>)}
+    </div>
+  </div>
+</section>
+<AdditionalText entry={entry} fields={{ 'certificate-link': 'Open full-size certificate' }} />
+<style>
+  .certifications { background: #dce9df; display: grid; grid-template-columns: 2fr 3fr; gap: 6vw; padding-block: clamp(50px, 6vw, 95px); }
+  .certifications h2 { font-size: clamp(32px, 4vw, 64px); }
+  .certifications a[hidden] { display: none; }
+  .certifications a { margin-block: 12px; }
+  #cert-list :global(details) { border-block-start: 1px solid #88a898; }
+  #cert-list :global(details:last-child) { border-block-end: 1px solid #88a898; }
+  #cert-list :global(summary) {
+    display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 0;
+    color: var(--gss-teal); font-size: clamp(21px, 2vw, 30px); font-weight: 650; cursor: pointer; overflow-wrap: anywhere;
+  }
+  #cert-list :global(summary::-webkit-details-marker) { display: none; }
+  #cert-list :global(summary::after) { content: '+'; font-size: 30px; }
+  #cert-list :global(details[open] summary::after) { content: '−'; }
+  #cert-list :global(p) { white-space: pre-line; line-height: 1.65; padding-bottom: 24px; font-size: 18px; }
+  #cert-list :global(.scan) { display: block; text-decoration: underline; color: var(--gss-teal); margin: 0 0 26px; }
+  #cert-list :global(img) {
+    display: block; width: min(100%, 520px); height: auto; aspect-ratio: 210 / 297; object-fit: contain;
+    background: white; margin-bottom: 16px; cursor: zoom-in;
+  }
+  #cert-list :global(img.landscape) { width: 100%; aspect-ratio: 297 / 210; }
+  @media (max-width: 800px) { .certifications { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<script>
+  import type { Certification } from '../content/site';
+  document.addEventListener('gss:certifications', event => {
+    const items = (event as CustomEvent<Certification[]>).detail;
+    document.querySelector<HTMLElement>('.certifications a')!.hidden = !!items.length;
+    document.getElementById('cert-list')!.replaceChildren(...items.map(item => {
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      const paragraph = document.createElement('p');
+      summary.textContent = item.title;
+      paragraph.textContent = item.description;
+      details.append(summary, paragraph);
+      if (item.image) {
+        const img = new Image();
+        img.classList.toggle('landscape', item.image.width > item.image.height);
+        img.src = item.image.url;
+        img.alt = item.image.alt;
+        details.append(img);
+      }
+      return details;
+    }));
+  });
+</script>

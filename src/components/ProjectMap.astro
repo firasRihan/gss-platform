@@ -1,0 +1,188 @@
+---
+import defaults from '../../cms/gss-locations.json';
+import { getProjects, projectPath, type Entry, type MapPoint } from '../content/site';
+interface Props { content: Record<string, Entry> }
+const { content } = Astro.props;
+const page = Astro.url.pathname === '/' ? content.home : content.projects;
+const initial: Record<string, MapPoint[]> = defaults;
+const points = getProjects(content).flatMap(({ key }) =>
+  (content[key].locations ?? initial[key] ?? []).map(point => ({ ...point, key, title: content[key].title })));
+---
+{points.length > 0 && <section class="section atlas" aria-labelledby="atlas-title">
+  <h2 id="atlas-title" data-gss-text="copy:map-title">{page.copy?.["map-title"] ?? "Project locations"}</h2>
+  <div class="atlas-layout">
+    <div class="map" data-cluster-label={page.copy?.['beirut-area'] ?? 'Beirut area'} hidden>
+      <canvas aria-hidden="true"></canvas>
+      <div class="pins"></div>
+      <div class="tools">
+        <button type="button" data-fit data-gss-text="copy:map-fit">{page.copy?.["map-fit"] ?? "All locations"}</button>
+        <button type="button" data-world data-gss-text="copy:map-world">{page.copy?.["map-world"] ?? "World"}</button>
+      </div>
+    </div>
+    <div class="directory">
+      <p data-gss-text="copy:map-description">{page.copy?.["map-description"] ?? "Locations are approximate. Select a project to locate it on the map."}</p>
+      <ul aria-label="Projects by location" data-lenis-prevent>
+        {points.map(({ key, label, latitude, longitude, title }) => <li>
+          <button type="button" data-lat={latitude} data-lon={longitude} data-label={label} aria-pressed="false" data-gss-source={projectPath(key)}>
+            <strong>{title}</strong><span>{label}</span>
+          </button>
+          <a href={projectPath(key)} aria-label={'View ' + title}>→</a>
+        </li>)}
+      </ul>
+    </div>
+  </div>
+</section>}
+<style>
+  .atlas { background: #f5f8f3; padding-block: clamp(48px, 6vw, 100px); }
+  .atlas-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 68px); margin-top: 36px; }
+  .map { position: relative; min-height: 490px; overflow: hidden; background: #075b5e; }
+  .map canvas, .pins { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tools { position: absolute; left: 16px; top: 16px; display: flex; gap: 2px; }
+  .atlas button, .atlas a { font-family: inherit; color: var(--gss-teal); cursor: pointer; border: 0; }
+  .tools button { padding: 10px 14px; min-height: 44px; background: #fff; font-size: 15px; font-weight: 600; }
+  .tools button[aria-pressed=true], .tools button:hover { background: var(--gss-green); color: #123d35; }
+  .pins :global(button) {
+    position: absolute; transform: translate(-50%, -50%); background: var(--gss-green);
+    color: #123d35; border-radius: 50%; border: 3px solid #123d35; outline: 2px solid white;
+    height: 36px; min-width: 36px; cursor: pointer; font: 700 16px Murecho, sans-serif;
+  }
+  .pins :global(button[aria-pressed=true]), .pins :global(button:hover) { background: #123d35; color: white; }
+  .pins :global(button:focus-visible), .tools button:focus-visible { outline: 4px solid #123d35; box-shadow: 0 0 0 7px white; }
+  .pins :global(span) {
+    position: absolute; transform: translateY(-50%); background: #123d35; padding: 4px 8px;
+    color: white; font-size: 14px; pointer-events: none; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
+  }
+  .directory { min-width: 0; }
+  .map[hidden] + .directory { grid-column: 1 / -1; }
+  .directory p { font-size: 17px; line-height: 1.5; margin-bottom: 20px; }
+  .directory ul { margin: 0; padding: 0; list-style: none; max-height: 470px; overflow: auto; }
+  .directory li { display: flex; align-items: center; border-top: 1px solid #b1c7b9; }
+  .directory li:has([aria-pressed=true]), .directory li:hover { background: #dce9df; }
+  .directory button { flex: 1; min-width: 0; padding: 15px 12px; text-align: start; background: transparent; overflow-wrap: anywhere; }
+  .directory strong { display: block; font-size: clamp(17px, 1.4vw, 22px); line-height: 1.25; }
+  .directory span { display: block; margin-top: 4px; font-size: 15px; color: #39574b; }
+  .directory a { display: grid; place-items: center; min-width: 46px; height: 46px; font-size: 26px; }
+  .directory :focus-visible { outline: 3px solid var(--gss-teal); outline-offset: -3px; }
+  @media (max-width: 850px) {
+    .atlas-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 24px; }
+    .map { min-height: clamp(340px, 80vw, 480px); }
+    .directory ul { max-height: 310px; }
+  }
+</style>
+
+<script>
+  const atlas = document.querySelector<HTMLElement>('.atlas');
+  if (atlas) {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      loadMap(atlas).catch(() => {
+        atlas.querySelector<HTMLElement>('.directory p')!.textContent = 'Map unavailable. Use the links below to explore the projects.';
+      });
+    }, { rootMargin: '600px' });
+    observer.observe(atlas);
+  }
+
+  async function loadMap(root: HTMLElement) {
+    const response = await fetch('/assets/countries.json');
+    if (!response.ok) throw new Error('Map unavailable');
+    const countries: [string, string][] = await response.json();
+    const paths = countries.map(([, path]) => new Path2D(path));
+    const map = root.querySelector<HTMLElement>('.map')!;
+    const canvas = map.querySelector('canvas')!;
+    const context = canvas.getContext('2d')!;
+    const pins = map.querySelector<HTMLElement>('.pins')!;
+    const fit = map.querySelector<HTMLButtonElement>('[data-fit]')!;
+    const world = map.querySelector<HTMLButtonElement>('[data-world]')!;
+    const list = root.querySelector('ul')!;
+    const points = Array.from(list.querySelectorAll('button'), button => ({
+      x: Number(button.dataset.lon), y: -Number(button.dataset.lat), label: button.dataset.label!, button,
+    }));
+    type Point = typeof points[number];
+    let mode: 'fit' | 'world' | 'local' = 'fit';
+    let selected: Point[] = [];
+
+    function choose(items: Point[], view: typeof mode, fromPin = false) {
+      mode = view;
+      selected = items;
+      points.forEach(point => point.button.setAttribute('aria-pressed', String(items.includes(point))));
+      if (fromPin) {
+        const first = items[0].button;
+        list.scrollTop += first.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      }
+      draw();
+      if (fromPin) pins.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({ preventScroll: true });
+    }
+    function draw() {
+      const w = map.clientWidth, h = map.clientHeight;
+      if (!w || !h) return;
+      const ratio = Math.min(devicePixelRatio, 2);
+      canvas.width = w * ratio;
+      canvas.height = h * ratio;
+      fit.setAttribute('aria-pressed', String(mode === 'fit'));
+      world.setAttribute('aria-pressed', String(mode === 'world'));
+      const frame = mode === 'local' ? selected : points;
+      const xs = frame.map(p => p.x), ys = frame.map(p => p.y);
+      const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+      const global = mode === 'world';
+      const x = global ? 0 : (left + right) / 2, y = global ? 0 : (top + bottom) / 2;
+      const correction = Math.max(.25, Math.cos(y * Math.PI / 180));
+      const minSpan = mode === 'local' ? .24 : .95;
+      const scale = global ? Math.min((w - 48) / 360, (h - 120) / 180) :
+        Math.min((w - 90) / Math.max(.001, (right - left) * correction), (h - 145) / Math.max(minSpan, bottom - top));
+      const sx = scale * correction, tx = w / 2 - x * sx, ty = h / 2 + 20 - y * scale;
+      context.setTransform(sx * ratio, 0, 0, scale * ratio, tx * ratio, ty * ratio);
+      context.lineWidth = .8 / scale;
+      context.strokeStyle = '#809e8e';
+      context.fillStyle = '#dce9df';
+      for (const path of paths) {
+        context.fill(path, 'evenodd');
+        context.stroke(path);
+      }
+      const groups: { x: number; y: number; items: Point[] }[] = [];
+      for (const point of points) {
+        const px = point.x * sx + tx, py = point.y * scale + ty;
+        if (px < 20 || py < 23 || px > w - 20 || py > h - 20) continue;
+        const near = groups.find(g => Math.hypot(g.x - px, g.y - py) < 48);
+        if (near) {
+          near.items.push(point);
+          near.x += (px - near.x) / near.items.length;
+          near.y += (py - near.y) / near.items.length;
+        }
+        else groups.push({ x: px, y: py, items: [point] });
+      }
+      pins.replaceChildren();
+      for (const group of groups) {
+        const active = group.items.some(item => selected.includes(item));
+        const pin = document.createElement('button');
+        pin.type = 'button';
+        pin.style.left = group.x + 'px';
+        pin.style.top = group.y + 'px';
+        pin.textContent = String(group.items.length);
+        pin.setAttribute('aria-pressed', String(active));
+        const labels = [...new Set(group.items.map(item => item.label))];
+        pin.setAttribute('aria-label', labels.join(', ') + ' · ' + group.items.length + ' projects');
+        pin.onclick = () => choose(group.items, 'local', true);
+        pins.append(pin);
+        if ((!global && groups.length <= 7) || active) {
+          const label = document.createElement('span');
+          const reverse = group.x > w / 2;
+          const available = (reverse ? group.x : w - group.x) - 36;
+          label.style.maxWidth = available + 'px';
+          label.style.top = group.y + 'px';
+          label.style[reverse ? 'right' : 'left'] = (reverse ? w - group.x : group.x) + 26 + 'px';
+          const primary = group.items.find(p => selected.includes(p)) ?? group.items[0];
+          label.textContent = labels.length > 1 && selected.length !== 1
+            ? (group.items.every(p => p.x > 35.4 && p.x < 35.6 && p.y < -33.75 && p.y > -33.96) ? map.dataset.clusterLabel! : group.items.length + ' projects')
+            : primary.label.split(',')[0];
+          pins.append(label);
+        }
+      }
+    }
+    points.forEach(point => point.button.onclick = () => choose([point], 'local'));
+    fit.onclick = () => choose([], 'fit');
+    world.onclick = () => choose([], 'world');
+    map.hidden = false;
+    new ResizeObserver(draw).observe(map);
+  }
+</script>

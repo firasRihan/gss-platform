@@ -1,0 +1,92 @@
+---
+import { imageExtensions, type CmsImage } from '../content/site';
+interface Props { projectKey: string; images: (CmsImage & { caption: string })[]; hasPhoto: boolean; editor: boolean }
+const { projectKey, images, hasPhoto, editor } = Astro.props;
+const media = (image: CmsImage) => '/gss-media/' + projectKey + '-gallery-' + image.id + '.' +
+  imageExtensions[image.mime] + (import.meta.env.DEV ? '/' : '') + '?v=' + image.id;
+---
+<div class="supporting" role="group" aria-label="Supporting project photos">
+  <div class="slides">
+    <slot />
+    {images.map(image => <figure data-extra>
+      <img src={media(image)} alt={image.alt} width={image.width} height={image.height} loading="lazy" />
+      <figcaption>{image.caption}</figcaption>
+    </figure>)}
+  </div>
+  {(editor || images.length + Number(hasPhoto) > 1) && <div class="controls" hidden>
+    <button type="button" aria-label="Previous photo">←</button>
+    <span aria-live="polite" aria-atomic="true"></span>
+    <button type="button" aria-label="Next photo">→</button>
+  </div>}
+</div>
+<style>
+  .supporting { min-width: 0; width: 100%; align-self: start; }
+  .supporting:only-child { grid-column: 1 / -1; justify-self: center; max-width: 860px; }
+  .slides :global(figure) { margin: 0; }
+  .slides :global(figure[hidden]) { display: none !important; }
+  .slides :global([data-extra] img) { display: block; width: 100%; height: auto; }
+  .slides :global([data-extra] figcaption) { background: #dce9df; color: #26483c; padding: 12px 16px; font-size: .9rem; }
+  .supporting[data-multiple] .slides :global(figure img) {
+    width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: contain; background: #123d35;
+  }
+  .controls:not([hidden]) { display: flex; align-items: center; justify-content: space-between; background: var(--gss-teal); color: white; }
+  .controls button { color: inherit; background: transparent; border: none; width: 58px; height: 48px; font-size: 26px; cursor: pointer; }
+  .controls button:hover { background: #123d35; }
+  .controls button:focus-visible { outline: 2px solid var(--gss-green); outline-offset: -4px; }
+</style>
+<script>
+  import type { CmsImage } from '../content/site';
+  const gallery = document.querySelector<HTMLElement>('.supporting');
+  const controls = gallery?.querySelector<HTMLElement>('.controls');
+  if (gallery && controls) {
+    const slides = gallery.querySelector<HTMLElement>('.slides')!;
+    const [previous, next] = controls.querySelectorAll('button');
+    let index = 0;
+    function show(number: number) {
+      const figures = Array.from(slides.querySelectorAll('figure')).filter(figure => {
+        const placeholder = figure.querySelector('[data-gss-add-photo] img[hidden]');
+        if (!placeholder || !slides.querySelector('[data-extra]')) return true;
+        figure.hidden = true;
+        return false;
+      });
+      const count = figures.length;
+      index = count ? (number + count) % count : 0;
+      figures.forEach((figure, i) => figure.hidden = i !== index);
+      controls!.hidden = count < 2;
+      gallery!.toggleAttribute('data-multiple', count > 1);
+      controls!.querySelector('span')!.textContent = (index + 1) + ' / ' + count;
+    }
+    previous.onclick = () => show(index - 1);
+    next.onclick = () => show(index + 1);
+    controls.onkeydown = event => {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        show(index + (event.key === 'ArrowLeft' ? -1 : 1));
+      }
+    };
+    let start: Touch | undefined;
+    slides.addEventListener('touchstart', e => { start = e.touches.length === 1 ? e.touches[0] : undefined; }, { passive: true });
+    slides.addEventListener('touchend', e => {
+      if (!start) return;
+      const dx = e.changedTouches[0].clientX - start.clientX;
+      if (Math.abs(dx) > Math.max(48, Math.abs(e.changedTouches[0].clientY - start.clientY))) show(index + (dx < 0 ? 1 : -1));
+      start = undefined;
+    });
+    document.addEventListener('gss:gallery', event => {
+      slides.querySelectorAll('[data-extra]').forEach(node => node.remove());
+      for (const image of (event as CustomEvent<(CmsImage & { caption: string })[]>).detail) {
+        const figure = document.createElement('figure');
+        figure.dataset.extra = '';
+        const img = new Image();
+        img.src = image.url;
+        img.alt = image.alt;
+        const caption = document.createElement('figcaption');
+        caption.textContent = image.caption;
+        figure.append(img, caption);
+        slides.append(figure);
+      }
+      show(0);
+    });
+    show(0);
+  }
+</script>

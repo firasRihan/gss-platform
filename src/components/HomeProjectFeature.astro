@@ -13,7 +13,7 @@ const isSaida = key === 'saida';
 const detail = projectDetails[key as keyof typeof projectDetails]?.photo;
 const main = {
   ...entryPhoto(key, entry, 'main', project.managed ? '' : projectImage(key), project.alt),
-  caption: isSaida && !entry.images?.main ? 'Public park' : undefined,
+  caption: isSaida && !entry.images?.main ? entry.copy?.['park-caption'] ?? 'Public park' : undefined,
 };
 const supporting = {
   ...entryPhoto(key, entry, 'detail', detail ? projectImage(detail.key) : '', detail?.alt ?? ''),
@@ -22,12 +22,12 @@ const supporting = {
 const photos = (isSaida ? [supporting, main] : [main, supporting]).filter(photo => photo.src);
 ---
 
-<article class="home-project-feature" data-project-key={key}>
+<article class="home-project-feature" data-project-key={key} data-gss-source={projectPath(key)}>
   <div class="home-project-copy">
     <p class="case-location">{project.location} · {project.type}</p>
     <h3>{entry.title}</h3>
     <p>{entry.summary}</p>
-    <a class="inline-link" href={projectPath(key)}>{isSaida ? 'Read the Saida case study' : 'Read the case study'}</a>
+    <a class="inline-link" href={projectPath(key)}>{entry.copy?.['feature-link'] ?? (isSaida ? 'Read the Saida case study' : 'Read the case study')}</a>
   </div>
   <div class:list={['home-project-photos', { 'home-project-photo-single': photos.length === 1 }]}>
     {photos.map(({ caption, ...photo }) => <figure>

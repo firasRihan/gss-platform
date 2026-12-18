@@ -1,13 +1,19 @@
 import seed from './site.json';
 
 export type CmsImage = { id: number; url: string; alt: string; mime: string; width: number; height: number };
-export const imageSlots = ['main', 'detail'] as const;
+export const imageSlots = ['main', 'detail', 'materials', 'direction', 'sorting'] as const;
 type ImageSlot = (typeof imageSlots)[number];
 export const projectCategories = ['landfill', 'sorting', 'composting', 'systems', 'other'] as const;
 export type ProjectCategory = (typeof projectCategories)[number];
 type ProjectDetails = { location: string; scope: string; category: ProjectCategory };
 export type Job = { id: string; title: string; location: string; description: string; open: boolean };
+export type MapPoint = { label: string; latitude: number; longitude: number };
+export type Certification = { title: string; description: string; image?: CmsImage };
 export type Entry = {
+  copy?: Record<string, string>;
+  locations?: MapPoint[];
+  certifications?: Certification[];
+  gallery?: CmsImage[];
   jobs?: Job[];
   title: string; summary: string; sections: string[][];
   social?: Record<string, string>;
@@ -52,6 +58,13 @@ export type WebsiteProject = {
   managed?: boolean; category?: ProjectCategory;
 };
 
+export function editedMetric(metric: ProjectFigure, entry: Entry, index: number): ProjectFigure {
+  const field = (name: string) => entry.copy?.['figure-' + index + '-' + name];
+  const qualifier = field('qualifier') ?? metric.qualifier;
+  if ('label' in metric) return { label: field('value') ?? metric.label, qualifier };
+  return { ...metric, value: Number(field('value') ?? metric.value), unit: field('unit') ?? metric.unit, qualifier };
+}
+
 export function getProjects(content: Record<string, Entry>): WebsiteProject[] {
   const managed = Object.entries(content).flatMap(([key, entry]) => {
     const project = entry.project;
@@ -60,7 +73,12 @@ export function getProjects(content: Record<string, Entry>): WebsiteProject[] {
       alt: '', metric: null, managed: true,
     }] : [];
   });
-  return [...projects, ...managed];
+  return [...projects.map(project => ({
+    ...project,
+    metric: project.metric ? editedMetric(project.metric, content[project.key], 0) : null,
+    location: content[project.key].copy?.location ?? project.location,
+    type: content[project.key].copy?.scope ?? project.type,
+  })), ...managed];
 }
 
 export async function getPaths() {
@@ -157,9 +175,24 @@ async function loadContent(): Promise<Record<string, Entry>> {
   if (!entries || typeof entries !== 'object') throw new Error('Invalid WordPress content response.');
   const validated: Record<string, Entry> = Object.create(null);
   function validateEntryDetails(key: string, entry: Entry) {
+    if (entry.copy !== undefined && (!entry.copy || typeof entry.copy !== 'object' || Array.isArray(entry.copy)
+      || Object.values(entry.copy).some(value => typeof value !== 'string'))) throw new Error('Invalid page text.');
+    if (entry.gallery !== undefined && (!Array.isArray(entry.gallery) || entry.gallery.length > 20
+      || entry.gallery.some(image => !isCmsImage(image, endpoint)))) {
+      throw new Error(`Invalid gallery for ${key}.`);
+    }
+    if (entry.locations !== undefined && (!Array.isArray(entry.locations) || entry.locations.some(point =>
+      !point || typeof point.label !== 'string' || !point.label.trim() || !Number.isFinite(point.latitude)
+      || Math.abs(point.latitude) > 90 || !Number.isFinite(point.longitude) || Math.abs(point.longitude) > 180))) {
+      throw new Error(`Invalid map coordinates for ${key}.`);
+    }
+    if (entry.certifications !== undefined && (!Array.isArray(entry.certifications) || entry.certifications.some(item =>
+      !item || (item.image !== undefined && !isCmsImage(item.image, endpoint)) || typeof item.title !== 'string' || !item.title.trim() || typeof item.description !== 'string' || !item.description.trim()))) {
+      throw new Error('Invalid ESG certifications.');
+    }
     if (entry.images !== undefined && (!entry.images || typeof entry.images !== 'object'
       || Array.isArray(entry.images) || Object.entries(entry.images).some(([slot, image]) =>
-        !['main', 'detail'].includes(slot) || !isCmsImage(image, endpoint)))) {
+        !imageSlots.includes(slot as ImageSlot) || !isCmsImage(image, endpoint)))) {
       throw new Error(`WordPress entry "${key}" has invalid image metadata.`);
     }
     if (entry.figures !== undefined && (!Array.isArray(entry.figures) || entry.figures.length > 12
