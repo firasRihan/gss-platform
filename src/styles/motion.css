@@ -19,8 +19,8 @@
   }
   html:not([data-gss-editing]) .delivery-stages[data-motion] li {
     opacity: .12;
-    transform: translateY(34px);
-    transition: opacity 600ms var(--ease-out), transform 750ms var(--ease-out);
+    transform: translateY(52px);
+    transition: opacity 590ms ease-out, transform 850ms var(--ease-out);
   }
   html:not([data-gss-editing]) .delivery-stages[data-motion] li[data-revealed] {
     opacity: 1;
@@ -34,7 +34,7 @@
   }
   html:not([data-gss-editing]) .delivery-stages[data-motion] li[data-revealed]::before {
     scale: 1 1;
-    transition-delay: calc(var(--stage-delay, 0ms) + 180ms);
+    transition-delay: calc(var(--stage-delay, 0ms) + 220ms);
   }
   html:not([data-gss-editing]) .delivery-stages[data-motion] li::after {
     opacity: 0;
@@ -42,11 +42,11 @@
   }
   html:not([data-gss-editing]) .delivery-stages[data-motion] li[data-revealed]::after {
     opacity: 1;
-    transition-delay: calc(var(--stage-delay, 0ms) + 400ms);
+    transition-delay: calc(var(--stage-delay, 0ms) + 430ms);
   }
   @media (min-width: 801px) {
-    .delivery-stages li:nth-child(2) { --stage-delay: 180ms; }
-    .delivery-stages li:nth-child(3) { --stage-delay: 360ms; }
+    .delivery-stages li:nth-child(2) { --stage-delay: 310ms; }
+    .delivery-stages li:nth-child(3) { --stage-delay: 620ms; }
   }
   @media (max-width: 800px) {
     html:not([data-gss-editing]) .delivery-stages[data-motion] li::before {

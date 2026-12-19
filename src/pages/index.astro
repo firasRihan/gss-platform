@@ -175,8 +175,8 @@ const capacityProjects = [
       const viewport = document.documentElement.clientHeight;
       const rowTop = roadmap.getBoundingClientRect().top;
       for (const stage of stages) {
-        const top = stacked.matches ? stage.getBoundingClientRect().top : rowTop;
-        if (top < viewport * .88) stage.setAttribute('data-revealed', '');
+        const top = stacked.matches ? rowTop + stage.offsetTop : rowTop;
+        if (top < viewport * .75) stage.setAttribute('data-revealed', '');
         else if (top > viewport + 24) stage.removeAttribute('data-revealed');
       }
     }

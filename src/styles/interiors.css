@@ -52,14 +52,15 @@
   color: var(--gss-ink);
 }
 
-.service-directory, .interior-feature {
+.interior-feature {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: clamp(28px, 6vw, 96px);
 }
 
 .service-directory {
-  align-items: start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   row-gap: clamp(28px, 4vw, 64px);
 }
 
@@ -118,17 +119,38 @@
 
 .service-index a:hover { text-underline-offset: .2em; }
 .service-index a:focus-visible { outline-color: #c9efa8; }
-.service-directory-lead .service-photo-pair { margin-block-end: 18px; }
-
-.editorial.service-directory-list article {
-  --service-heading-size: clamp(22px, 2.4vw, 34px);
-  --node-top: calc(20px + .55 * var(--service-heading-size));
+.service-directory-list > article {
+  --row-padding: clamp(28px, 4.2vw, 64px);
+  --service-heading-size: clamp(28px, 3.5vw, 52px);
+  --node-top: calc(var(--row-padding) + .56 * var(--service-heading-size));
   position: relative;
-  grid-template-columns: 1fr;
-  gap: 8px;
-  padding: 20px 12px 20px clamp(26px, 3vw, 48px);
-  border: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(24px, 5vw, 76px);
+  padding: var(--row-padding) clamp(12px, 3vw, 48px) var(--row-padding) clamp(25px, 4vw, 62px);
+  scroll-margin-block-start: 24px;
 }
+
+.service-directory-list > article + article {
+  border-block-start: 1px solid #adc2b4;
+}
+
+.service-row-copy p {
+  max-inline-size: 58ch;
+  margin-block: 16px 0;
+  font-size: clamp(17px, 1.5vw, 22px);
+  line-height: 1.6;
+}
+
+.service-row-figure { margin: 0; }
+.service-row-figure > img {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+.service-row-figure figcaption { margin-block-start: 12px; }
 
 .service-directory-list article::before,
 .service-directory-list article::after {
@@ -175,7 +197,8 @@
         animation-range: entry-crossing var(--node-top) entry-crossing calc(var(--node-top) + 24px);
       }
 
-      & > * {
+      & > :is(h2, p, figure),
+      & > .service-row-copy > * {
         animation-name: directory-copy;
         animation-timing-function: var(--ease-out);
         animation-fill-mode: both;
@@ -186,8 +209,23 @@
         animation-range: entry-crossing var(--node-top) entry-crossing calc(var(--node-top) + 48px);
       }
 
-      & > :is(p, div) {
+      & > p {
         animation-range: entry-crossing calc(var(--node-top) + 52px) entry-crossing calc(var(--node-top) + 108px);
+      }
+    }
+
+    html:not([data-gss-editing]) .service-directory-list > article:where(:not(:target, :focus-within)) {
+      & > .service-row-copy > h3 {
+        animation-range: entry-crossing var(--node-top) entry-crossing calc(var(--node-top) + 48px);
+      }
+
+      & > .service-row-copy > p {
+        animation-range: entry-crossing calc(var(--node-top) + 52px) entry-crossing calc(var(--node-top) + 115px);
+      }
+
+      & > .service-row-figure {
+        animation-name: service-photo-arrive;
+        animation-range: entry-crossing calc(var(--row-padding) + 20px) entry-crossing calc(var(--row-padding) + 230px);
       }
     }
 
@@ -233,6 +271,7 @@
 @keyframes direction-line-out { from { transform: scaleX(0); } }
 @keyframes directory-marker { from { opacity: 0; } }
 @keyframes directory-copy { from { opacity: 0; transform: translateY(8px); } }
+@keyframes service-photo-arrive { from { opacity: .22; transform: translateY(40px); } }
 
 .service-directory-list article:target {
   border-radius: 12px;
@@ -287,20 +326,8 @@
 .restoration-feature .inline-link { color: #c9efa8; }
 .restoration-feature :focus-visible { outline-color: #c9efa8; }
 
-@media screen and (width > 850px) {
-  .service-directory-lead {
-    --photo-inset: clamp(24px, 5svh, 56px);
-    position: sticky;
-    inset-block-start: var(--photo-inset);
-    justify-self: start;
-    inline-size: 100%;
-    /* Keep the taller image and the project link within short desktop viewports. */
-    max-inline-size: calc((100svh - 2 * var(--photo-inset) - 64px) * 1.35);
-  }
-}
-
 @media (max-width: 850px) {
-  .interior-hero.has-photo, .service-directory, .service-directory-header, .interior-feature { grid-template-columns: 1fr; }
+  .interior-hero.has-photo, .service-directory-header, .service-directory-list > article, .interior-feature { grid-template-columns: minmax(0, 1fr); }
   .service-directory-header { gap: 20px; }
   .interior-hero .page-copy > p { margin-block-start: 16px; }
   .interior-feature { grid-template-areas: "copy" "photo"; }

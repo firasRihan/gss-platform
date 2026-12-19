@@ -5,6 +5,7 @@ import Site from '../layouts/Site.astro';
 import AboutDirection from '../components/AboutDirection.astro';
 import ProjectCaseStudy from '../components/ProjectCaseStudy.astro';
 import TerrainSeam from '../components/TerrainSeam.astro';
+import { serviceDetails } from '../content/service-details';
 import '../styles/showcase.css';
 import '../styles/interiors.css';
 import { entryPhoto, getContent, getProjects, pages, projectImage, projectPath, type Entry, type WebsiteProject } from '../content/site';
@@ -93,22 +94,37 @@ const restoration = isSustainability && entryPhoto(key, entry, 'detail', project
           </ul>
         </nav>
       </div>}
-      <div class:list={['editorial', { 'service-directory-list': isServices }]}>
+      <div class:list={[isServices ? 'service-directory-list' : 'editorial']}>
         {details.map(({ text: [heading, ...paragraphs], sectionIndex }, index) => {
-          const Heading = isServices ? 'h3' : 'h2';
-          return <article id={isServices ? `service-${index + 1}` : undefined} tabindex={isServices ? '-1' : undefined}>
-            <Heading data-gss-text={`section:${sectionIndex}:0`}>{heading}</Heading>
+          if (!isServices) return <article>
+            <h2 data-gss-text={`section:${sectionIndex}:0`}>{heading}</h2>
             <div>{paragraphs.map((paragraph, part) => <p data-gss-text={`section:${sectionIndex}:${part + 1}`}>{paragraph}</p>)}</div>
+          </article>;
+          const detail = serviceDetails[heading as keyof typeof serviceDetails];
+          const sorting = heading === 'Sorting and composting' && servicePhoto && materials;
+          const expandedCopyKey = `service-expansion-${sectionIndex + 1}`;
+          const expansion = entry.copy?.[expandedCopyKey] ?? (!Astro.site ? detail?.draft : undefined);
+          const headingId = `service-heading-${index + 1}`;
+          return <article id={`service-${index + 1}`} aria-labelledby={headingId} tabindex="-1">
+            <div class="service-row-copy">
+              <h3 id={headingId} data-gss-text={`section:${sectionIndex}:0`}>{heading}</h3>
+              {paragraphs.map((paragraph, part) => <p data-gss-text={`section:${sectionIndex}:${part + 1}`}>{paragraph}</p>)}
+              {expansion && <p data-gss-text={`copy:${expandedCopyKey}`}>{expansion}</p>}
+            </div>
+            {detail && <figure class="service-row-figure">
+              {sorting ? <div class="service-photo-pair">
+                <img width="564" height="446" {...servicePhoto} data-gss-image="detail" loading="lazy" decoding="async" />
+                <img width="395" height="360" {...materials} data-gss-image="materials" loading="lazy" decoding="async" />
+              </div> : <img {...entryPhoto(detail.project, content[detail.project], detail.photo === detail.project ? 'main' : 'detail', projectImage(detail.photo), detail.alt)}
+                loading="lazy" decoding="async" />}
+              <figcaption><a class="inline-link" href={projectPath(sorting ? 'baalbek' : detail.project)}
+                data-gss-text={sorting ? 'copy:baalbek-link' : undefined}>
+                {sorting ? entry.copy?.['baalbek-link'] ?? 'See the Baalbek sorting project' : content[detail.project].title}
+              </a></figcaption>
+            </figure>}
           </article>;
         })}
       </div>
-      {servicePhoto && materials && <div class="service-directory-lead">
-        <div class="service-photo-pair">
-          <img width="564" height="446" {...servicePhoto} data-gss-image="detail" loading="lazy" decoding="async" />
-          <img width="395" height="360" {...materials} data-gss-image="materials" loading="lazy" decoding="async" />
-        </div>
-        <a class="inline-link" href={projectPath('baalbek')} data-gss-text="copy:baalbek-link">{entry.copy?.["baalbek-link"] ?? "See the Baalbek sorting project"}</a>
-      </div>}
     </section>}
 
     {restoration && <section class="section interior-feature restoration-feature" id="saida-restoration" aria-labelledby="restoration-title">
