@@ -1,8 +1,8 @@
 ---
 import { getContent } from '../content/site';
 
-const { labeled = false } = Astro.props;
-const editing = labeled && !Astro.site && !!process.env.GSS_EDITOR_ORIGIN;
+const { labeled = false, about = false } = Astro.props;
+const editing = labeled && !about && !Astro.site && !!process.env.GSS_EDITOR_ORIGIN;
 const { contact } = await getContent();
 const profiles = [
   { network: 'linkedin', label: 'GSS LinkedIn Profile', path: 'M3 1h18a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2M4 9v11h3.4V9zm1.7-5.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M10 9v11h3.4v-5.5c0-3.5 4-3.5 4 0V20h3.4v-6.4c0-5.5-5-6-7.5-3V9z' },
@@ -13,24 +13,30 @@ const profiles = [
   const url = URL.parse(href);
   const valid = url?.protocol === 'https:' && !url.username && !url.password && !url.port
     && url.hostname.replace(/^www[.]/, '') === profile.network + '.com' && url.pathname.length > 1;
-  return { ...profile, label: contact.copy?.['social-' + profile.network] ?? profile.label, href: valid ? href : '' };
-}).filter(profile => editing || profile.href);
+  const name = profile.label.split(' ')[1];
+  const label = valid || editing ? contact.copy?.['social-' + profile.network] ?? profile.label : name;
+  return { ...profile, label, href: valid ? href : '', fallback: 'https://www.' + profile.network + '.com/' };
+});
 ---
-{profiles.length > 0 && <ul class:list={['social', { labeled }]} aria-label="GSS social media">
-  {profiles.map(({network, label, href, path}) => <li>
-    <a href={editing ? undefined : href} aria-label={label}>
+<ul class:list={['social', { labeled, about }]} aria-label="GSS social media" data-gss-source={about ? '/contact/' : undefined}>
+  {profiles.map(({network, label, href, fallback, path}) => <li>
+    <a href={editing ? undefined : href || fallback} aria-label={href || editing ? label : label + ' homepage'}
+      title={href || editing ? label : label + ' homepage'}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d={path} /></svg>
-      {labeled && <span class="profile-label" data-gss-text={'copy:social-' + network}>{label}</span>}
+      {labeled && <span class="profile-label" data-gss-text={editing ? 'copy:social-' + network : undefined}>{label}</span>}
     </a>
     {editing && <span data-gss-text={'social:' + network} data-gss-value={href} data-gss-placeholder="Add profile URL">{href || 'Add profile URL'}</span>}
   </li>)}
-</ul>}
+</ul>
 <style>
   .social { display: flex; list-style: none; padding: 0; margin: 0; color: var(--gss-teal); }
   .labeled { flex-direction: column; margin-top: 28px; color: #f5f8f3; font-size: 18px; }
   a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; gap: 14px; }
   svg { width: 23px; height: 23px; fill: currentColor; stroke: none; }
   .labeled svg { color: var(--gss-green); }
+  .about { flex-direction: row; flex-wrap: wrap; gap: 2px 24px; font-size: 16px; margin-top: 18px; }
+  .about a { gap: 9px; }
+  .about svg { flex: none; }
   a[href]:hover { text-decoration: underline; text-underline-offset: 5px; }
   .social:not(.labeled) a:hover { background: #d5e8d5; border-radius: 50%; }
   a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
