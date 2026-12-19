@@ -4,16 +4,20 @@ import { getProjects, projectPath, type Entry, type MapPoint } from '../content/
 interface Props { content: Record<string, Entry> }
 const { content } = Astro.props;
 const page = Astro.url.pathname === '/' ? content.home : content.projects;
+const settings = content.projects.copy ?? {};
 const initial: Record<string, MapPoint[]> = defaults;
 const points = getProjects(content).flatMap(({ key }) =>
   (content[key].locations ?? initial[key] ?? []).map(point => ({ ...point, key, title: content[key].title })));
 ---
 {points.length > 0 && <section class="section atlas" aria-labelledby="atlas-title">
   <h2 id="atlas-title" data-gss-text="copy:map-title">{page.copy?.["map-title"] ?? "Project locations"}</h2>
+  {process.env.GSS_EDITOR_ORIGIN && Astro.url.pathname === '/projects/' && <p class="map-editor-help">
+    In More text and labels, set Map country labels to Show or Hide. Enter country name overrides as Country=New name, one per line. Use Country=- to hide an individual label. Changes apply to both maps.
+  </p>}
   <div class="atlas-layout">
-    <div class="map" data-lenis-prevent tabindex="0" aria-label="Project map. Drag to move. Use plus or minus to zoom." data-cluster-label={page.copy?.['beirut-area'] ?? 'Beirut area'} hidden>
-      <canvas aria-hidden="true"></canvas>
-      <div class="pins"></div>
+    <div class="map-shell" data-lenis-prevent>
+      <div class="map" aria-label="Interactive project map" data-country-labels={settings['map-country-labels'] ?? 'Show'} data-country-overrides={settings['map-country-overrides'] ?? 'None'}></div>
+      <p class="map-status" role="status">Loading map…</p>
       <div class="tools">
         <button type="button" data-fit data-gss-text="copy:map-fit">{page.copy?.["map-fit"] ?? "All locations"}</button>
         <button type="button" data-zoom-out aria-label="Zoom out">−</button>
@@ -35,27 +39,22 @@ const points = getProjects(content).flatMap(({ key }) =>
 </section>}
 <style>
   .atlas { background: #f5f8f3; padding-block: clamp(48px, 6vw, 100px); }
+  .map-editor-help { display: none; margin: 18px 0; }
+  :global(html[data-gss-editing]) .map-editor-help { display: block; }
   .atlas-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 68px); margin-top: 36px; }
-  .map { position: relative; min-height: 490px; overflow: hidden; background: #075b5e; }
-  .map { cursor: grab; touch-action: none; }
-  .map.dragging { cursor: grabbing; }
-  .tools button:disabled { opacity: .5; }
-  .map canvas, .pins { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .tools { position: absolute; left: 16px; top: 16px; display: flex; gap: 2px; }
+  .map-shell { position: relative; min-height: 490px; background: #e4ebe7; }
+  .map { position: absolute; inset: 0; min-height: 100%; }
+  .map-status { position: absolute; inset: auto 12px 20px; padding: 10px; background: white; color: #123d35; }
+  .map-status[hidden] { display: none; }
+  .tools { position: absolute; z-index: 2; left: 14px; top: 14px; display: flex; gap: 2px; }
   .atlas button, .atlas a { font-family: inherit; color: var(--gss-teal); cursor: pointer; border: 0; }
   .tools button { padding: 10px 14px; min-height: 44px; background: #fff; font-size: 15px; font-weight: 600; }
-  .tools button[aria-pressed=true], .tools button:hover { background: var(--gss-green); color: #123d35; }
-  .pins :global(button) {
-    position: absolute; transform: translate(-50%, -50%); background: var(--gss-green);
-    color: #123d35; border-radius: 50%; border: 3px solid #123d35; outline: 2px solid white;
-    height: 36px; min-width: 36px; cursor: pointer; font: 700 16px Murecho, sans-serif;
-  }
-  .pins :global(button[aria-pressed=true]), .pins :global(button:hover) { background: #123d35; color: white; }
-  .pins :global(button:focus-visible), .tools button:focus-visible { outline: 4px solid #123d35; box-shadow: 0 0 0 7px white; }
-  .pins :global(span) {
-    position: absolute; transform: translateY(-50%); background: #123d35; padding: 4px 8px;
-    color: white; font-size: 14px; pointer-events: none; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
-  }
+  .tools button:hover { background: var(--gss-green); color: #123d35; }
+  .map :global(.project-pin) { display: grid; place-content: center; width: 38px; height: 38px; border: 3px solid white; border-radius: 50%; background: #075b5e; color: white; font-weight: 700; box-shadow: 0 2px 6px #123d3544; }
+  .map :global(.maplibregl-popup-content) { color: #123d35; padding: 18px; max-width: 260px; }
+  .map :global(.map-project-list) { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+  .map :global(.map-project-list a) { text-decoration: underline; font-weight: 600; }
+  .map :global(.maplibregl-popup-close-button) { position: absolute; right: 4px; top: 4px; }
   .directory { min-width: 0; }
   .map[hidden] + .directory { grid-column: 1 / -1; }
   .directory p { font-size: 17px; line-height: 1.5; margin-bottom: 20px; }
@@ -69,172 +68,154 @@ const points = getProjects(content).flatMap(({ key }) =>
   .directory :focus-visible { outline: 3px solid var(--gss-teal); outline-offset: -3px; }
   @media (max-width: 850px) {
     .atlas-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 24px; }
-    .map { min-height: clamp(340px, 80vw, 480px); }
+    .map-shell { min-height: clamp(340px, 80vw, 480px); }
     .directory ul { max-height: 310px; }
   }
 </style>
 
 <script>
+  import * as maplibregl from 'maplibre-gl';
+  import type { ExpressionSpecification } from 'maplibre-gl';
+  import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+  import 'maplibre-gl/dist/maplibre-gl.css';
+
+  maplibregl.setWorkerUrl(workerUrl);
   const atlas = document.querySelector<HTMLElement>('.atlas');
+  document.addEventListener('gss:map-settings', event => {
+    const element = atlas?.querySelector<HTMLElement>('.map');
+    if (!element) return;
+    const settings = (event as CustomEvent<Record<string, string>>).detail;
+    element.dataset.countryLabels = settings['map-country-labels'] ?? 'Show';
+    element.dataset.countryOverrides = settings['map-country-overrides'] ?? 'None';
+  });
+
   if (atlas) {
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
-      loadMap(atlas).catch(() => {
-        atlas.querySelector<HTMLElement>('.directory p')!.textContent = 'Map unavailable. Use the links below to explore the projects.';
-      });
-    }, { rootMargin: '600px' });
+      initialize(atlas);
+    }, { rootMargin: '350px' });
     observer.observe(atlas);
   }
 
-  async function loadMap(root: HTMLElement) {
-    const response = await fetch('/assets/countries.json');
-    if (!response.ok) throw new Error('Map unavailable');
-    const countries: [string, string][] = await response.json();
-    const paths = countries.map(([, path]) => new Path2D(path));
-    const map = root.querySelector<HTMLElement>('.map')!;
-    const canvas = map.querySelector('canvas')!;
-    const context = canvas.getContext('2d')!;
-    const pins = map.querySelector<HTMLElement>('.pins')!;
-    const fit = map.querySelector<HTMLButtonElement>('[data-fit]')!;
-    const zoomIn = map.querySelector<HTMLButtonElement>('[data-zoom-in]')!;
-    const zoomOut = map.querySelector<HTMLButtonElement>('[data-zoom-out]')!;
-    let zoom = 1, offsetX = 0, offsetY = 0;
-    let drag: { x: number; y: number; ox: number; oy: number } | undefined;
-    const list = root.querySelector('ul')!;
-    const points = Array.from(list.querySelectorAll('button'), button => ({
-      x: Number(button.dataset.lon), y: -Number(button.dataset.lat), label: button.dataset.label!, button,
+  function initialize(root: HTMLElement) {
+    const container = root.querySelector<HTMLElement>('.map')!;
+    const status = root.querySelector<HTMLElement>('.map-status')!;
+    const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('.directory [data-lat]'));
+    const points = buttons.map(button => ({
+      coordinates: [Number(button.dataset.lon), Math.max(-85, Math.min(85, Number(button.dataset.lat)))] as [number, number],
+      title: button.querySelector('strong')!.textContent!,
+      label: button.dataset.label!,
+      href: button.parentElement!.querySelector('a')!.getAttribute('href')!,
+      button,
     }));
-    type Point = typeof points[number];
-    let mode: 'fit' | 'world' | 'local' = 'fit';
-    let selected: Point[] = [];
+    const bounds = new maplibregl.LngLatBounds();
+    points.forEach(point => bounds.extend(point.coordinates));
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container,
+        style: '/assets/project-map-style.json',
+        bounds,
+        fitBoundsOptions: { padding: 54, maxZoom: 11, duration: 0 },
+        maxZoom: 19,
+        cooperativeGestures: true,
+        dragRotate: false,
+        pitchWithRotate: false,
+        attributionControl: { compact: true, customAttribution: 'OpenFreeMap' },
+      });
+    } catch {
+      status.textContent = 'The map could not start on this device. Use the project list.';
+      return;
+    }
+    map.touchZoomRotate.disableRotation();
 
-    function choose(items: Point[], view: typeof mode, fromPin = false) {
-      mode = view;
-      zoom = 1; offsetX = 0; offsetY = 0;
-      selected = items;
-      points.forEach(point => point.button.setAttribute('aria-pressed', String(items.includes(point))));
-      if (fromPin) {
-        const first = items[0].button;
-        list.scrollTop += first.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    let popup: maplibregl.Popup | undefined;
+    let markers: maplibregl.Marker[] = [];
+
+    function countrySettings() {
+      const show = container.dataset.countryLabels?.trim().toLowerCase() !== 'hide';
+      const overrides = new Map<string, string>();
+      for (const line of (container.dataset.countryOverrides ?? '').split(/[\n;]+/)) {
+        const split = line.indexOf('=');
+        if (split < 1) continue;
+        const original = line.slice(0, split).trim();
+        const replacement = line.slice(split + 1).trim();
+        if (original && replacement) overrides.set(original, replacement === '-' ? '' : replacement);
       }
-      draw();
-      if (fromPin) pins.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({ preventScroll: true });
+      const names = [...overrides].flat();
+      const defaultName: ExpressionSpecification = ['coalesce', ['get', 'name_en'], ['get', 'name:latin'], ['get', 'name']];
+      const nameField = names.length ? ['match', defaultName, ...names, defaultName] as ExpressionSpecification : defaultName;
+      for (const layer of map.getStyle().layers) {
+        if (!layer.id.startsWith('label_country_')) continue;
+        map.setLayoutProperty(layer.id, 'visibility', show ? 'visible' : 'none');
+        map.setLayoutProperty(layer.id, 'text-field', nameField);
+      }
     }
-    function draw() {
-      const w = map.clientWidth, h = map.clientHeight;
-      if (!w || !h) return;
-      const ratio = Math.min(devicePixelRatio, 2);
-      canvas.width = w * ratio;
-      canvas.height = h * ratio;
-      fit.setAttribute('aria-pressed', String(mode === 'fit'));
-      zoomIn.disabled = zoom >= 128;
-      zoomOut.disabled = zoom <= .25;
-      const frame = mode === 'local' ? selected : points;
-      const xs = frame.map(p => p.x), ys = frame.map(p => p.y);
-      const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
-      const global = mode === 'world';
-      const x = global ? 0 : (left + right) / 2, y = global ? 0 : (top + bottom) / 2;
-      const correction = Math.max(.25, Math.cos(y * Math.PI / 180));
-      const minSpan = mode === 'local' ? .24 : .95;
-      const scale = zoom * (global ? Math.min((w - 48) / 360, (h - 120) / 180) :
-        Math.min((w - 90) / Math.max(.001, (right - left) * correction), (h - 145) / Math.max(minSpan, bottom - top)));
-      const sx = scale * correction, tx = w / 2 - x * sx + offsetX, ty = h / 2 + 20 - y * scale + offsetY;
-      context.setTransform(sx * ratio, 0, 0, scale * ratio, tx * ratio, ty * ratio);
-      context.lineWidth = .8 / scale;
-      context.strokeStyle = '#809e8e';
-      context.fillStyle = '#dce9df';
-      for (const path of paths) {
-        context.fill(path, 'evenodd');
-        context.stroke(path);
+
+    function showProjects(items: typeof points, coordinates: [number, number]) {
+      popup?.remove();
+      const list = document.createElement('ul');
+      list.className = 'map-project-list';
+      for (const point of items) {
+        const row = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = point.href;
+        link.textContent = point.title;
+        row.append(link);
+        list.append(row);
       }
-      const groups: { x: number; y: number; items: Point[] }[] = [];
+      popup = new maplibregl.Popup({ offset: 22 }).setLngLat(coordinates).setDOMContent(list).addTo(map);
+      for (const point of points) point.button.setAttribute('aria-pressed', String(items.includes(point)));
+    }
+
+    function drawMarkers() {
+      markers.forEach(marker => marker.remove());
+      markers = [];
+      const groups: { pixel: maplibregl.Point; coordinates: [number, number]; items: typeof points }[] = [];
       for (const point of points) {
-        const px = point.x * sx + tx, py = point.y * scale + ty;
-        if (px < 20 || py < 23 || px > w - 20 || py > h - 20) continue;
-        const near = groups.find(g => Math.hypot(g.x - px, g.y - py) < 48);
-        if (near) {
-          near.items.push(point);
-          near.x += (px - near.x) / near.items.length;
-          near.y += (py - near.y) / near.items.length;
-        }
-        else groups.push({ x: px, y: py, items: [point] });
+        const pixel = map.project(point.coordinates);
+        const group = groups.find(item => item.pixel.dist(pixel) < 42);
+        if (group) group.items.push(point);
+        else groups.push({ pixel, coordinates: point.coordinates, items: [point] });
       }
-      pins.replaceChildren();
       for (const group of groups) {
-        const active = group.items.some(item => selected.includes(item));
-        const pin = document.createElement('button');
-        pin.type = 'button';
-        pin.style.left = group.x + 'px';
-        pin.style.top = group.y + 'px';
-        pin.textContent = String(group.items.length);
-        pin.setAttribute('aria-pressed', String(active));
-        const labels = [...new Set(group.items.map(item => item.label))];
-        pin.setAttribute('aria-label', labels.join(', ') + ' · ' + group.items.length + ' projects');
-        pin.onclick = () => choose(group.items, 'local', true);
-        pins.append(pin);
-        if ((!global && groups.length <= 7) || active) {
-          const label = document.createElement('span');
-          const reverse = group.x > w / 2;
-          const available = (reverse ? group.x : w - group.x) - 36;
-          label.style.maxWidth = available + 'px';
-          label.style.top = group.y + 'px';
-          label.style[reverse ? 'right' : 'left'] = (reverse ? w - group.x : group.x) + 26 + 'px';
-          const primary = group.items.find(p => selected.includes(p)) ?? group.items[0];
-          label.textContent = labels.length > 1 && selected.length !== 1
-            ? (group.items.every(p => p.x > 35.4 && p.x < 35.6 && p.y < -33.75 && p.y > -33.96) ? map.dataset.clusterLabel! : group.items.length + ' projects')
-            : primary.label.split(',')[0];
-          pins.append(label);
-        }
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'project-pin';
+        button.textContent = String(group.items.length);
+        button.setAttribute('aria-label', group.items.map(point => point.title).join(', '));
+        button.addEventListener('click', event => {
+          event.stopPropagation();
+          const bounds = new maplibregl.LngLatBounds();
+          group.items.forEach(point => bounds.extend(point.coordinates));
+          if (group.items.length > 1 && map.getZoom() < 13 && (bounds.getWest() !== bounds.getEast() || bounds.getSouth() !== bounds.getNorth())) {
+            map.fitBounds(bounds, { padding: 70, maxZoom: Math.min(14, map.getZoom() + 2), duration: reduced.matches ? 0 : 550 });
+          } else showProjects(group.items, group.coordinates);
+        });
+        markers.push(new maplibregl.Marker({ element: button }).setLngLat(group.coordinates).addTo(map));
       }
     }
-    points.forEach(point => point.button.onclick = () => choose([point], 'local'));
-    fit.onclick = () => choose([], 'fit');
-    function changeZoom(factor: number, x = map.clientWidth / 2, y = map.clientHeight / 2) {
-      const next = Math.min(128, Math.max(.25, zoom * factor));
-      const ratio = next / zoom;
-      offsetX = (offsetX - x + map.clientWidth / 2) * ratio + x - map.clientWidth / 2;
-      offsetY = (offsetY - y + map.clientHeight / 2 - 20) * ratio + y - map.clientHeight / 2 + 20;
-      zoom = next;
-      draw();
-    }
-    zoomIn.onclick = () => changeZoom(1.6);
-    zoomOut.onclick = () => changeZoom(1 / 1.6);
-    map.addEventListener('wheel', event => {
-      if (!event.ctrlKey && document.activeElement !== map) return;
-      event.preventDefault();
-      const rect = map.getBoundingClientRect();
-      changeZoom(Math.exp(-event.deltaY * .002), event.clientX - rect.left, event.clientY - rect.top);
-    }, { passive: false });
-    map.addEventListener('pointerdown', event => {
-      if ((event.target as Element).closest('button')) return;
-      map.focus({ preventScroll: true });
-      map.setPointerCapture(event.pointerId);
-      drag = { x: event.clientX, y: event.clientY, ox: offsetX, oy: offsetY };
-      map.classList.add('dragging');
+    map.on('load', () => {
+      status.hidden = true;
+      countrySettings();
+      drawMarkers();
+      map.on('moveend', drawMarkers);
+      map.on('resize', drawMarkers);
     });
-    map.addEventListener('pointermove', event => {
-      if (!drag) return;
-      offsetX = drag.ox + event.clientX - drag.x;
-      offsetY = drag.oy + event.clientY - drag.y;
-      draw();
+    map.on('error', () => {
+      if (!map.loaded()) status.textContent = 'Map tiles are temporarily unavailable. You can still browse the project list.';
     });
-    const endDrag = () => { drag = undefined; map.classList.remove('dragging'); };
-    map.addEventListener('pointerup', endDrag);
-    map.addEventListener('pointercancel', endDrag);
-    map.addEventListener('keydown', event => {
-      if (event.target !== map) return;
-      if (event.key === '+' || event.key === '=') changeZoom(1.6);
-      else if (event.key === '-') changeZoom(1 / 1.6);
-      else if (event.key === 'ArrowLeft') offsetX += 60;
-      else if (event.key === 'ArrowRight') offsetX -= 60;
-      else if (event.key === 'ArrowUp') offsetY += 60;
-      else if (event.key === 'ArrowDown') offsetY -= 60;
-      else return;
-      event.preventDefault();
-      draw();
+    root.querySelector<HTMLButtonElement>('[data-fit]')!.onclick = () => map.fitBounds(bounds, { padding: 54, maxZoom: 11, duration: reduced.matches ? 0 : 550 });
+    root.querySelector<HTMLButtonElement>('[data-zoom-in]')!.onclick = () => map.zoomIn({ duration: reduced.matches ? 0 : 350 });
+    root.querySelector<HTMLButtonElement>('[data-zoom-out]')!.onclick = () => map.zoomOut({ duration: reduced.matches ? 0 : 350 });
+    points.forEach(point => point.button.onclick = () => {
+      map.easeTo({ center: point.coordinates, zoom: Math.max(map.getZoom(), 11), duration: reduced.matches ? 0 : 550 });
+      showProjects([point], point.coordinates);
     });
-    map.hidden = false;
-    new ResizeObserver(draw).observe(map);
+    document.addEventListener('gss:map-settings', event => {
+      if (map.isStyleLoaded()) countrySettings();
+    });
   }
 </script>

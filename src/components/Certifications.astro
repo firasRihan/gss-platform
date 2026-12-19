@@ -3,7 +3,7 @@ import AdditionalText from './AdditionalText.astro';
 import { imageExtensions, email, type Certification, type Entry } from '../content/site';
 interface Props { entry: Entry; address?: string; items: Certification[] }
 const { items, entry, address = email } = Astro.props;
-const mockups = !Astro.site && items.length === 0;
+const mockups = items.length === 0 && entry.copy?.['certificate-mockups']?.toLowerCase() !== 'hide';
 const scanUrl = (index: number, mime: string, id: number) =>
   '/gss-media/sustainability-certificate-' + index + '.' + imageExtensions[mime] + (import.meta.env.DEV ? '/' : '') + '?v=' + id;
 ---
@@ -30,7 +30,7 @@ const scanUrl = (index: number, mime: string, id: number) =>
     </div>
   </div>
 </section>}
-<AdditionalText entry={entry} fields={{ 'certificate-link': 'Open full-size certificate' }} />
+<AdditionalText entry={entry} fields={{ 'certificate-link': 'Open full-size certificate', 'certificate-mockups': 'Show' }} />
 <style>
   .certifications { background: #dce9df; display: grid; grid-template-columns: 2fr 3fr; gap: 6vw; padding-block: clamp(50px, 6vw, 95px); }
   .certifications h2 { font-size: clamp(32px, 4vw, 64px); }

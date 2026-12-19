@@ -84,7 +84,7 @@ The build feed accepts authenticated requests and reads published, non-password-
 
 ### Location data
 
-The initial map uses the project localities in the company profile, rounded city or area positions, and the GeoNames entries for [Haret el Aamroussiyé](https://www.geonames.org/280511/) and [Nahr el Ghadir](https://www.geonames.org/6273712/). These are approximate. Confirm exact coordinates before using the map for directions. The local map outlines in public/assets/countries.json are simplified from [Natural Earth 1:10m country boundaries](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/). They use longitude and inverted latitude as canvas path coordinates. The map does not send visitor data to a tile service.
+The initial map uses the project localities in the company profile, rounded city or area positions, and the GeoNames entries for [Haret el Aamroussiyé](https://www.geonames.org/280511/) and [Nahr el Ghadir](https://www.geonames.org/6273712/). These are approximate. Confirm exact coordinates before using the map for directions. The interactive MapLibre map loads vector tiles from [OpenFreeMap](https://openfreemap.org/quick_start/). The custom Positron style removes non-country symbol layers. Keep the attribution visible and allow HTTPS connections and images from tiles.openfreemap.org in the content security policy, with same-origin workers. In the Projects visual editor, More text and labels contains Map country labels (Show or Hide) and Map country overrides (one exact English country name followed by = and the replacement per line, or =- to hide). Both public maps share these settings.
 
 ## Careers and CVs
 

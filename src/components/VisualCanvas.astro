@@ -553,6 +553,9 @@ const { origin } = Astro.props;
 
     function hydrate(entry: Entry, focusText?: string, focusFigure?: number) {
       if (active) endText(active);
+      if (location.pathname.replace(/^\/preview/, '') === '/projects/') {
+        document.dispatchEvent(new CustomEvent('gss:map-settings', { detail: entry.copy ?? {} }));
+      }
       if (entry.certifications) {
         const certifications = entry.certifications.map(({ title, description, image }) => {
           const url = image && URL.parse(image.url);
