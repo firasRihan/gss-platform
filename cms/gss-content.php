@@ -49,9 +49,9 @@ function gss_project_rich_text( string $html ): string {
 	$tags = new WP_HTML_Tag_Processor( $html );
 	while ( $tags->next_tag( 'SPAN' ) ) {
 		$color = $tags->get_attribute( 'data-gss-color' );
-		if ( '#97d664' === $color ) {
-			$tags->set_attribute( 'data-gss-color', '#5cb955' );
-		} elseif ( ! in_array( $color, array( '#223229', '#075b5e', '#1d4c41', '#52665b', '#5cb955' ), true ) ) {
+		if ( '#5cb955' === $color ) {
+			$tags->set_attribute( 'data-gss-color', '#97d664' );
+		} elseif ( ! in_array( $color, array( '#223229', '#075b5e', '#1d4c41', '#52665b', '#97d664' ), true ) ) {
 			$tags->remove_attribute( 'data-gss-color' );
 		}
 		if ( ! in_array( $tags->get_attribute( 'data-gss-font' ), array( 'Murecho', 'Arial', 'Georgia', 'Verdana', 'Tahoma', 'Times New Roman', 'Courier New' ), true ) ) {
