@@ -136,7 +136,12 @@ const points = getProjects(content).flatMap(({ key }) =>
 
     function countrySettings() {
       const show = container.dataset.countryLabels?.trim().toLowerCase() !== 'hide';
-      const overrides = new Map<string, string>();
+      const overrides = new Map<string, string>([
+        ['Israel', ''],
+        ['Palestinian Territories', 'Palestine'],
+        ['State of Palestine', 'Palestine'],
+        ['Palestine', 'Palestine'],
+      ]);
       for (const line of (container.dataset.countryOverrides ?? '').split(/[\n;]+/)) {
         const split = line.indexOf('=');
         if (split < 1) continue;

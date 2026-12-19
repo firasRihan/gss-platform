@@ -9,7 +9,6 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    html:not([data-gss-editing]) .delivery-stages li,
     html:not([data-gss-editing]) .career-note,
     html:not([data-gss-editing]) .recruitment #apply,
     html:not([data-gss-editing]) .atlas-layout {
@@ -17,11 +16,44 @@
       animation-timeline: view();
       animation-range: entry 0% entry 85%;
     }
-    @media (min-width: 801px) {
-      html:not([data-gss-editing]) .delivery-stages li:nth-child(1) { animation-range: entry 0% entry 48%; }
-      html:not([data-gss-editing]) .delivery-stages li:nth-child(2) { animation-range: entry 18% entry 72%; }
-      html:not([data-gss-editing]) .delivery-stages li:nth-child(3) { animation-range: entry 36% entry 96%; }
+  }
+  html:not([data-gss-editing]) .delivery-stages[data-motion] li {
+    opacity: .12;
+    transform: translateY(34px);
+    transition: opacity 600ms var(--ease-out), transform 750ms var(--ease-out);
+  }
+  html:not([data-gss-editing]) .delivery-stages[data-motion] li[data-revealed] {
+    opacity: 1;
+    transform: translateY(0);
+    transition-delay: var(--stage-delay, 0ms);
+  }
+  html:not([data-gss-editing]) .delivery-stages[data-motion] li::before {
+    scale: 0 1;
+    transform-origin: left center;
+    transition: scale 650ms var(--ease-out);
+  }
+  html:not([data-gss-editing]) .delivery-stages[data-motion] li[data-revealed]::before {
+    scale: 1 1;
+    transition-delay: calc(var(--stage-delay, 0ms) + 180ms);
+  }
+  html:not([data-gss-editing]) .delivery-stages[data-motion] li::after {
+    opacity: 0;
+    transition: opacity 320ms var(--ease-out);
+  }
+  html:not([data-gss-editing]) .delivery-stages[data-motion] li[data-revealed]::after {
+    opacity: 1;
+    transition-delay: calc(var(--stage-delay, 0ms) + 400ms);
+  }
+  @media (min-width: 801px) {
+    .delivery-stages li:nth-child(2) { --stage-delay: 180ms; }
+    .delivery-stages li:nth-child(3) { --stage-delay: 360ms; }
+  }
+  @media (max-width: 800px) {
+    html:not([data-gss-editing]) .delivery-stages[data-motion] li::before {
+      scale: 1 0;
+      transform-origin: center top;
     }
+    html:not([data-gss-editing]) .delivery-stages[data-motion] li[data-revealed]::before { scale: 1 1; }
   }
 }
 .project-visual,.esg>div,.closing{transition:opacity 600ms var(--ease-out),transform 600ms var(--ease-out)}
