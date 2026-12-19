@@ -108,7 +108,7 @@ a:focus-visible { outline-color: var(--gss-teal); }
 .hero-copy {
   padding: calc(var(--site-header-height) + 4.9vw) var(--gss-gutter) clamp(40px, 4.9vw, 72px);
 }
-.hero-copy > p { max-width: 27ch; }
+.hero-copy > p { max-width: 34ch; hyphens: none; overflow-wrap: normal; word-break: normal; text-align: start; }
 .shade { background: linear-gradient(90deg, #071d19df, #071d1980 48%, #071d1908 83%); }
 .hero::after {
   content: '';

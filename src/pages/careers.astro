@@ -8,7 +8,7 @@ import '../styles/contact.css';
 
 const { careers } = await getContent();
 const jobs = careers.jobs?.filter(job => job.open) ?? [];
-const accepting = process.env.GSS_ACCEPT_APPLICATIONS !== '0';
+const accepting = process.env.GSS_PAUSE_APPLICATIONS !== '1';
 const photo = entryPhoto('careers', careers, 'main', '/assets/projects/operations-team.webp', 'GSS operations team inside a waste treatment facility');
 const preview = !Astro.site && !(import.meta.env.DEV && process.env.GSS_LOCAL_CONTACT_KEY && !process.env.GSS_EDITOR_ORIGIN);
 const defaults = {
@@ -26,11 +26,11 @@ const defaults = {
 const messages = Object.fromEntries(Object.entries(defaults).map(([key, text]) => [key, careers.copy?.[key] ?? text]));
 ---
 <Site title={careers.title} description={careers.summary} image={photo.src}>
-  <section data-form-messages={JSON.stringify(messages)} class="page-intro interior-hero has-photo">
+  <section data-form-messages={JSON.stringify(messages)} class="page-intro interior-hero has-photo career-hero">
     <div class="page-copy">
       <h1 data-gss-text="title">{careers.title}</h1>
       <p data-gss-text="summary">{careers.summary}</p>
-      <a class="inline-link" href={jobs.length || !accepting ? '#openings' : '#apply'} data-gss-text="copy:careers-link">{careers.copy?.['careers-link'] ?? (!accepting ? 'View positions' : jobs.length ? 'View openings and apply' : 'Send your CV')}</a>
+      <a class="button" href={jobs.length || !accepting ? '#openings' : '#apply'} data-gss-text="copy:careers-link">{careers.copy?.['careers-link'] ?? (!accepting ? 'View positions' : jobs.length ? 'View openings and apply' : 'Send your CV')}</a>
     </div>
     <div class="corner-frame interior-frame">
       <img class="page-photo" {...photo} data-gss-image="main" fetchpriority="high" />
@@ -48,6 +48,11 @@ const messages = Object.fromEntries(Object.entries(defaults).map(([key, text]) =
           {accepting && <a class="inline-link" data-job={job.id} href="#apply">{messages['job-link']}</a>}
         </details>)}
       </div>
+      {accepting && <div class="career-note">
+        <strong data-gss-text="copy:general-title">{careers.copy?.['general-title'] ?? 'General applications'}</strong>
+        <p data-gss-text="copy:general-body">{careers.copy?.['general-body'] ?? 'If you do not see a suitable vacancy, share your CV for future opportunities.'}</p>
+        <a class="inline-link" href="#apply" data-gss-text="copy:general-link">{careers.copy?.['general-link'] ?? 'Send your CV'}</a>
+      </div>}
     </div>
     {!accepting ? <div class="vacancies"><h2 data-gss-text="copy:closed-title">{careers.copy?.["closed-title"] ?? "Applications"}</h2><p data-gss-text="copy:closed">{careers.copy?.["closed"] ?? "We’re currently not accepting CVs. Check back here for updates."}</p></div> :
     <form id="apply" class="contact-form" action="/api/applications/" method="post" enctype="multipart/form-data"
@@ -78,13 +83,19 @@ const messages = Object.fromEntries(Object.entries(defaults).map(([key, text]) =
 </Site>
 
 <style>
+  .career-hero { background: #123d35; padding-block: clamp(64px, 8vw, 132px); }
+  .career-hero .button { background: var(--gss-green); color: #123d35; }
+  .career-hero .page-photo { aspect-ratio: 5 / 4; object-position: center; }
+  .career-note { margin-top: 40px; border-top: 1px solid #87a697; padding-top: 25px; }
+  .career-note strong { color: var(--gss-teal); font-size: 24px; }
+  .career-note p { margin-block: 10px 18px; }
   .recruitment {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
     gap: clamp(40px, 6vw, 96px);
     padding-block: clamp(48px, 6vw, 96px);
-    background: #dce9df;
+    background: #edf3ea;
   }
   .vacancies h2 { margin-bottom: 28px; }
   .vacancies p { font-size: clamp(17px, 1.5vw, 21px); line-height: 1.6; white-space: pre-line; }
@@ -103,6 +114,7 @@ const messages = Object.fromEntries(Object.entries(defaults).map(([key, text]) =
   #positions :global(a) { margin: 20px 0 28px; }
   #positions :global(p) { white-space: pre-line; line-height: 1.6; }
   #apply { scroll-margin-top: 24px; }
+  #apply { background: white; border-top: 5px solid var(--gss-green); box-shadow: 0 12px 40px #123d3510; }
   #apply .contact-fields { grid-template-columns: minmax(0, 1fr); }
   #apply label { min-width: 0; grid-template-columns: minmax(0, 1fr); }
   select { width: 100%; min-width: 0; padding: 12px; font: inherit; font-weight: 400; background: white; color: inherit; border: 1px solid #789486; border-radius: 6px; }

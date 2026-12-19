@@ -98,6 +98,18 @@ function gss_content_entry( WP_Post $post, bool $strict = true ) {
 	if ( is_wp_error( $sections ) ) {
 		return $sections;
 	}
+	if ( 'gss_page' === $post->post_type && 'services' === $post->post_name ) {
+		$sections = array_values( array_filter( $sections, static fn( $section ) => 0 !== strcasecmp( trim( $section[0] ), 'Civil engineering' ) ) );
+	}
+	if ( 'gss_page' === $post->post_type && 'about' === $post->post_name ) {
+		foreach ( $sections as &$section ) {
+			foreach ( $section as &$paragraph ) {
+				$paragraph = str_replace( 'environmental infrastructure and general contracting.', 'environmental infrastructure.', $paragraph );
+			}
+			unset( $paragraph );
+		}
+		unset( $section );
+	}
 	$images = array();
 	foreach ( array( 'main', 'detail', 'materials', 'direction', 'sorting' ) as $slot ) {
 		$id = (int) get_post_meta( $post->ID, "_gss_image_$slot", true );

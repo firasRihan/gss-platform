@@ -3,14 +3,21 @@ import AdditionalText from './AdditionalText.astro';
 import { imageExtensions, email, type Certification, type Entry } from '../content/site';
 interface Props { entry: Entry; address?: string; items: Certification[] }
 const { items, entry, address = email } = Astro.props;
+const mockups = !Astro.site && items.length === 0;
 const scanUrl = (index: number, mime: string, id: number) =>
   '/gss-media/sustainability-certificate-' + index + '.' + imageExtensions[mime] + (import.meta.env.DEV ? '/' : '') + '?v=' + id;
 ---
-<section class="section certifications" aria-labelledby="cert-title">
+{(items.length > 0 || mockups) && <section class="section certifications" aria-labelledby="cert-title">
   <h2 id="cert-title" data-gss-text="copy:cert-title">{entry.copy?.["cert-title"] ?? "Certifications"}</h2>
   <div>
     <a class="inline-link" hidden={items.length > 0} href={'mailto:' + address + '?subject=GSS%20certifications'} data-gss-text="copy:cert-link">{entry.copy?.["cert-link"] ?? "Ask about our certifications"}</a>
     <div id="cert-list">
+      {mockups && ['Portrait sample', 'Landscape sample'].map((name, index) => <details>
+        <summary>{name}</summary>
+        <div class:list={['mock-certificate', { landscape: index === 1 }]}>
+          <strong>GSS</strong><h3>Certificate preview</h3><p>Sample document</p><span>ILLUSTRATIVE ONLY</span>
+        </div>
+      </details>)}
       {items.map((item, index) => <details>
         <summary>{item.title}</summary>
         <p>{item.description}</p>
@@ -22,11 +29,15 @@ const scanUrl = (index: number, mime: string, id: number) =>
       </details>)}
     </div>
   </div>
-</section>
+</section>}
 <AdditionalText entry={entry} fields={{ 'certificate-link': 'Open full-size certificate' }} />
 <style>
   .certifications { background: #dce9df; display: grid; grid-template-columns: 2fr 3fr; gap: 6vw; padding-block: clamp(50px, 6vw, 95px); }
   .certifications h2 { font-size: clamp(32px, 4vw, 64px); }
+  .mock-certificate { display: grid; place-content: center; gap: 14px; background: white; border: 8px double #789486; width: min(100%, 340px); aspect-ratio: 210/297; padding: 24px; margin-bottom: 24px; color: #075b5e; text-align: center; }
+  .mock-certificate.landscape { width: min(100%, 520px); aspect-ratio: 297/210; }
+  .mock-certificate p { text-align: center; }
+  .mock-certificate strong { font-size: 32px; }
   .certifications a[hidden] { display: none; }
   .certifications a { margin-block: 12px; }
   #cert-list :global(details) { border-block-start: 1px solid #88a898; }
@@ -51,8 +62,12 @@ const scanUrl = (index: number, mime: string, id: number) =>
   import type { Certification } from '../content/site';
   document.addEventListener('gss:certifications', event => {
     const items = (event as CustomEvent<Certification[]>).detail;
-    document.querySelector<HTMLElement>('.certifications a')!.hidden = !!items.length;
-    document.getElementById('cert-list')!.replaceChildren(...items.map(item => {
+    const link = document.querySelector<HTMLElement>('.certifications a');
+    if (link) link.hidden = !!items.length;
+    const list = document.getElementById('cert-list');
+    if (!list) return;
+    if (!items.length && list.querySelector('.mock-certificate')) return;
+    list.replaceChildren(...items.map(item => {
       const details = document.createElement('details');
       const summary = document.createElement('summary');
       const paragraph = document.createElement('p');

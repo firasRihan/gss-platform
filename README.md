@@ -88,7 +88,7 @@ The initial map uses the project localities in the company profile, rounded city
 
 ## Careers and CVs
 
-CV intake is enabled by default for connected builds. Before release, verify the applicant notice, retention and backup handling, protected upload route and scanning. Check that neither the WordPress environment nor the Astro build sets `GSS_ACCEPT_APPLICATIONS=0`. To pause intake, set it to `0` in WordPress first, then set it in the build environment and rebuild. To resume, set it to `1` in both and rebuild. Disconnected previews and the Visual Editor disable submissions.
+CV intake is enabled by default for connected builds. Before release, verify the applicant notice, retention and backup handling, protected upload route and scanning. The previous GSS_ACCEPT_APPLICATIONS setting is retired. To pause intake, set `GSS_PAUSE_APPLICATIONS=1` in WordPress first, then set it in the build environment and rebuild. To resume, unset the new variable in both and rebuild. Disconnected previews and the Visual Editor disable submissions.
 
 1. Upgrade the content, visual editor and requests plugins together. Rerun the seed command above to add Careers as a draft. Review the text and team photo and publish Careers in Website Pages before the first production build that includes this route.
 2. Run the requests schema upgrade below to create the private applications table. Enable PHP Fileinfo, allow 2 MiB uploads and set the POST body limit above 2 MiB for multipart overhead. Configure the applications gateway route described below. Keep upload bodies and queries containing applicant data out of logs.
