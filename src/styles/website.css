@@ -1,6 +1,7 @@
 :root {
   --gss-teal: #075b5e;
-  --gss-green: #97d664;
+  --gss-green: #5cb955;
+  --gss-green-text: #2b7228;
   --terrain-deep: #123d35;
   --terrain-middle: #438e69;
   --terrain-end: #fff;
@@ -119,7 +120,6 @@ a:focus-visible { outline-color: var(--gss-teal); }
   pointer-events: none;
 }
 .hero .button { font-size: clamp(18px, 1.6vw, 25px); }
-.button { color: #103832; }
 .project-note { max-width: min(38ch, 100%); font-size: clamp(16px, 1.4vw, 22px); overflow-wrap: anywhere; }
 .project-note:hover span { text-decoration: underline; text-underline-offset: .23em; }
 
@@ -234,7 +234,7 @@ a:focus-visible { outline-color: var(--gss-teal); }
   .mobile-menu summary::-webkit-details-marker { display: none; }
   .mobile-menu[open] summary {
     background: rgb(255 255 255 / .10);
-    color: var(--gss-green);
+    color: color-mix(in srgb, var(--gss-green) 82%, white);
   }
   .mobile-menu summary:focus-visible { outline: 3px solid var(--gss-green); outline-offset: 4px; }
   .mobile-menu-icon { width: 24px; height: 24px; stroke-width: 2; }

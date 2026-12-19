@@ -62,7 +62,7 @@
 .button svg,.text-link svg{transition:transform 160ms var(--ease-out)}
 .button:hover{transform:none}
 :where(.site-header) nav a{position:relative}
-:where(.site-header) nav a::after{content:'';position:absolute;left:0;right:0;bottom:-7px;height:2px;background:#97d664;transform:scaleX(0);transform-origin:left;transition:transform 160ms var(--ease-out)}
+:where(.site-header) nav a::after{content:'';position:absolute;left:0;right:0;bottom:-7px;height:2px;background:var(--gss-green);transform:scaleX(0);transform-origin:left;transition:transform 160ms var(--ease-out)}
 @media(hover:hover) and (pointer:fine){
  .button:hover{transform:translateY(-2px)}
  .button:hover svg,.text-link:hover svg{transform:translateX(4px)}

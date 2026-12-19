@@ -1,6 +1,6 @@
 .login #login h1 a {
 	width: min(184px, 100%);
-	height: 85px;
+	height: 90px;
 	background: url("gss-logo-green-teal.svg") center / contain no-repeat;
 }
 

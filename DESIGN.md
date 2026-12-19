@@ -1,6 +1,6 @@
 # GSS website design
 
-The landing demo establishes the visual direction. Extend its Murecho typography, deep teal, green accent, light neutral surfaces and GSS project photography across the site.
+The landing demo establishes the visual direction. Extend its Murecho typography, deep teal, light neutral surfaces and GSS project photography across the site. Use the green from the current logo, `#5CB955`, for the light green accent.
 
 Use clear-edged documentary photographs with varied editorial compositions. Use open corner brackets and matching 45-degree photo corners on the field-team photo and Projects spotlight. Offset the reported capacities and featured project details from their photographs, and pair the sorting line with collected material in the Services section. Carry the arc into the entrance and exit of the homepage project showcase and into sparse contour lines on Sustainability and Contact. Fade the homepage navigation into the hero photo. Use a solid teal navbar with a thin GSS-green divider on interior pages.
 

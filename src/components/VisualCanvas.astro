@@ -20,10 +20,10 @@ const { origin } = Astro.props;
     cursor: pointer;
   }
   #gss-visual-canvas button:hover { background: #075b5e; }
-  #gss-visual-canvas button:focus-visible { outline: 3px solid #97d664; outline-offset: 2px; }
+  #gss-visual-canvas button:focus-visible { outline: 3px solid var(--gss-green); outline-offset: 2px; }
   #gss-visual-canvas button svg { width: 16px; height: 16px; stroke-width: 1.7; }
   html[data-gss-editing] [data-gss-text][contenteditable] {
-    outline: 2px solid #97d664;
+    outline: 2px solid var(--gss-green);
     outline-offset: 6px;
     white-space: pre-wrap;
     cursor: text;
@@ -102,9 +102,10 @@ const { origin } = Astro.props;
 <script>
   import type { Entry } from '../content/site';
 
+  const lightGreen = '#5cb955';
   const textColors = [
     ['Ink', '#223229'], ['Teal', '#075b5e'], ['Forest green', '#1d4c41'],
-    ['Gray-green', '#52665b'], ['Light green', '#97d664'],
+    ['Gray-green', '#52665b'], ['Light green', lightGreen],
   ] as const;
   const fontFamilies = ['Murecho', 'Arial', 'Georgia', 'Verdana', 'Tahoma', 'Times New Roman', 'Courier New'];
   const fontSizes = [
@@ -129,7 +130,8 @@ const { origin } = Astro.props;
     const sizeAttribute = editing ? 'data-gss-size' : 'size';
     const selector = editing ? 'span:is([data-gss-color], [data-gss-size], [data-gss-font])' : 'font';
     for (const element of root.querySelectorAll(selector)) {
-      const color = element.getAttribute(colorAttribute)?.toLowerCase();
+      const storedColor = element.getAttribute(colorAttribute)?.toLowerCase();
+      const color = storedColor === '#97d664' ? lightGreen : storedColor;
       const size = element.getAttribute(sizeAttribute);
       const replacement = document.createElement(editing ? 'font' : 'span');
       const font = element.getAttribute(editing ? 'data-gss-font' : 'face');

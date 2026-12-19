@@ -256,9 +256,11 @@ const relatedProjects = related.map(key => projects.find(project => project.key 
   .case-body :global([data-gss-color="#075b5e"]), :global(.gss-rich-color[data-gss-color="#075b5e"]) { color: var(--gss-teal); }
   .case-body :global([data-gss-color="#1d4c41"]), :global(.gss-rich-color[data-gss-color="#1d4c41"]) { color: #1d4c41; }
   .case-body :global([data-gss-color="#52665b"]), :global(.gss-rich-color[data-gss-color="#52665b"]) { color: #52665b; }
-  :global(.gss-rich-color[data-gss-color="#97d664"]) { color: var(--gss-green); }
-  .case-body :global(:is([data-gss-color="#97d664"], font[color="#97d664" i])) { color: var(--gss-green); }
-  .case-body :global(:is([data-gss-color="#97d664"], font[color="#97d664" i]) a) { color: inherit; }
+  :global(.gss-rich-color:is([data-gss-color="#5cb955"], [data-gss-color="#97d664"])),
+  .case-body :global(:is([data-gss-color="#5cb955"], [data-gss-color="#97d664"], font[color="#5cb955" i], font[color="#97d664" i])) {
+    color: var(--gss-green-text);
+  }
+  .case-body :global(:is([data-gss-color="#5cb955"], [data-gss-color="#97d664"], font[color="#5cb955" i], font[color="#97d664" i]) a) { color: inherit; }
   .case-body :global(a) { color: var(--gss-teal); text-decoration: underline; text-underline-offset: .18em; }
   .case-body :global(ul), .case-body :global(ol) { padding-inline-start: 1.5em; margin-block: .4em; }
   .case-photo { margin: 0; min-width: 0; }

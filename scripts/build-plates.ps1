@@ -41,49 +41,6 @@ function Save-ScaledPng {
     }
 }
 
-function Save-ContainedPng {
-    param(
-        [Parameter(Mandatory)] [string] $Source,
-        [Parameter(Mandatory)] [string] $Destination,
-        [Parameter(Mandatory)] [int] $Width,
-        [Parameter(Mandatory)] [int] $Height
-    )
-
-    $sourceImage = [System.Drawing.Image]::FromFile($Source)
-    try {
-        $bitmap = New-Object System.Drawing.Bitmap($Width, $Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-        try {
-            $bitmap.SetResolution(96, 96)
-            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-            try {
-                $graphics.Clear([System.Drawing.Color]::Transparent)
-                $graphics.CompositingMode = [System.Drawing.Drawing2D.CompositingMode]::SourceCopy
-                $graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
-                $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-                $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-                $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
-
-                $scale = [Math]::Min($Width / $sourceImage.Width, $Height / $sourceImage.Height)
-                $drawWidth = [int][Math]::Round($sourceImage.Width * $scale)
-                $drawHeight = [int][Math]::Round($sourceImage.Height * $scale)
-                $left = [int][Math]::Round(($Width - $drawWidth) / 2)
-                $top = [int][Math]::Round(($Height - $drawHeight) / 2)
-                $graphics.DrawImage($sourceImage, (New-Object System.Drawing.Rectangle($left, $top, $drawWidth, $drawHeight)))
-            }
-            finally {
-                $graphics.Dispose()
-            }
-            $bitmap.Save($Destination, [System.Drawing.Imaging.ImageFormat]::Png)
-        }
-        finally {
-            $bitmap.Dispose()
-        }
-    }
-    finally {
-        $sourceImage.Dispose()
-    }
-}
-
 function Save-CoverPng {
     param(
         [Parameter(Mandatory)] [string] $Source,
@@ -139,9 +96,24 @@ function Save-CoverPng {
     }
 }
 
-$markSource = Join-Path $workspace 'public\assets\brand\gss-mark.png'
+$markSource = Join-Path $workspace 'public\assets\brand\gss-mark-green.svg'
+$markPlate = Join-Path $plateDir 'nav-logo.png'
 $photoSource = Join-Path $workspace 'public\assets\brand\gss-hero-facility.png'
-Save-ContainedPng -Source $markSource -Destination (Join-Path $plateDir 'nav-logo.png') -Width 600 -Height 232
+$rasterizeMark = @'
+const [workspace, source, destination] = process.argv.slice(1);
+const sharp = require(require.resolve('sharp', { paths: [workspace] }));
+
+sharp(source)
+    .resize(600, 232, { fit: 'contain', background: '#00000000' })
+    .png()
+    .toFile(destination)
+    .catch(error => {
+        console.error(error);
+        process.exitCode = 1;
+    });
+'@
+node --eval $rasterizeMark $workspace $markSource $markPlate
+if ($LASTEXITCODE -ne 0) { throw 'Could not rasterize the GSS mark.' }
 Save-CoverPng -Source $photoSource -Destination (Join-Path $plateDir 'hero-photo.png') -Width 2508 -Height 930 -VerticalPosition 0.84
 
 $nav = New-Object System.Drawing.Bitmap(2508, 120, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -156,9 +128,12 @@ try {
         $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
         $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
 
-        $mark = [System.Drawing.Image]::FromFile($markSource)
+        $mark = [System.Drawing.Image]::FromFile($markPlate)
         try {
-            $graphics.DrawImage($mark, (New-Object System.Drawing.Rectangle(120, 26, 198, 66)))
+            $markWidth = 188
+            $markHeight = [int][Math]::Round($mark.Height * $markWidth / $mark.Width)
+            $markTop = [int][Math]::Round(($nav.Height - $markHeight) / 2)
+            $graphics.DrawImage($mark, (New-Object System.Drawing.Rectangle(120, $markTop, $markWidth, $markHeight)))
         }
         finally {
             $mark.Dispose()
