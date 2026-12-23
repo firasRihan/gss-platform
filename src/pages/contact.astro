@@ -107,7 +107,6 @@ const messages = Object.fromEntries(Object.entries(defaults).map(([key, text]) =
       <input type="text" name="website" hidden tabindex="-1" autocomplete="off" aria-hidden="true" />
       {preview && <p class="form-preview">Preview mode. Submissions are available on the connected site.</p>}
       <div class="contact-actions">
-        <p class="form-privacy" data-gss-text="copy:privacy">{contact.copy?.["privacy"] ?? "We use these details to respond to your request."}</p>
         <button type="submit" class="button contact-submit">
           <span class="contact-submit-label" data-gss-text="copy:send">{contact.copy?.["send"] ?? "Send request"}</span>
           <span class="contact-submit-pending"><span class="contact-submit-spinner" aria-hidden="true"></span>{messages.pending}</span>

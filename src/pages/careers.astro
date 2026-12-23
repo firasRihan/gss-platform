@@ -51,7 +51,6 @@ const messages = Object.fromEntries(Object.entries(defaults).map(([key, text]) =
       {accepting && <div class="career-note">
         <strong data-gss-text="copy:general-title">{careers.copy?.['general-title'] ?? 'General applications'}</strong>
         <p data-gss-text="copy:general-body">{careers.copy?.['general-body'] ?? 'If you do not see a suitable vacancy, share your CV for future opportunities.'}</p>
-        <a class="inline-link" href="#apply" data-gss-text="copy:general-link">{careers.copy?.['general-link'] ?? 'Send your CV'}</a>
       </div>}
     </div>
     {!accepting ? <div class="vacancies"><h2 data-gss-text="copy:closed-title">{careers.copy?.["closed-title"] ?? "Applications"}</h2><p data-gss-text="copy:closed">{careers.copy?.["closed"] ?? "We’re currently not accepting CVs. Check back here for updates."}</p></div> :
